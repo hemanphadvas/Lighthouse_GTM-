@@ -6,9 +6,14 @@
 <title>Lighthouse GTM</title>
 <style>
   body { background: #fff; color: #111; font: 15px/1.5 system-ui, -apple-system, Segoe UI, Roboto, sans-serif; margin: 0; }
-  main { max-width: 760px; margin: 0 auto; padding: 32px 20px 80px; }
-  h1 { font-size: 20px; margin: 0 0 24px; }
-  h2 { font-size: 16px; margin: 32px 0 12px; }
+  main { max-width: 820px; margin: 0 auto; padding: 28px 20px 80px; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  h2 { font-size: 16px; margin: 24px 0 10px; }
+  nav { display: flex; flex-wrap: wrap; gap: 4px; border-bottom: 1px solid #ddd; margin: 18px 0 8px; }
+  nav button { margin: 0; border: 1px solid transparent; border-bottom: none; background: #fff; color: #111; border-radius: 4px 4px 0 0; padding: 8px 12px; }
+  nav button.active { border-color: #ddd; background: #fff; position: relative; top: 1px; font-weight: 600; }
+  nav button:disabled { color: #aaa; opacity: 1; cursor: not-allowed; }
+  .tab { display: none; } .tab.active { display: block; }
   label { display: block; font-size: 13px; color: #444; margin: 12px 0 4px; }
   input[type=text], input[type=url], input[type=email], input[type=number], textarea, select {
     width: 100%; box-sizing: border-box; padding: 8px 10px; border: 1px solid #ccc; border-radius: 4px; font: inherit; background: #fff; }
@@ -16,16 +21,16 @@
   button { margin-top: 16px; padding: 9px 18px; border: 1px solid #111; background: #111; color: #fff; border-radius: 4px; font: inherit; cursor: pointer; }
   button.secondary { background: #fff; color: #111; }
   button:disabled { opacity: .5; cursor: progress; }
-  .hidden { display: none; }
+  fieldset { border: 1px solid #eee; border-radius: 4px; margin: 16px 0; padding: 4px 14px 14px; }
+  legend { font-size: 13px; font-weight: 600; padding: 0 4px; }
   .muted { color: #666; font-size: 13px; }
   .err { color: #b00020; white-space: pre-wrap; }
-  .warn { color: #8a5a00; font-size: 13px; }
+  .warn { color: #8a5a00; font-size: 13px; margin: 4px 0; }
   table { width: 100%; border-collapse: collapse; font-size: 13px; }
   td, th { border-bottom: 1px solid #eee; padding: 6px 4px; text-align: left; vertical-align: top; }
   .lead { border-top: 1px solid #ddd; padding: 12px 0; }
   .pill { font-size: 12px; padding: 1px 6px; border: 1px solid #ccc; border-radius: 10px; }
-  pre { white-space: pre-wrap; font: inherit; }
-  @media print { form, button, .noprint { display: none !important; } }
+  ol.q li { margin: 8px 0; }
 </style>
 </head>
 <body>
@@ -33,82 +38,126 @@
   <h1>Lighthouse GTM</h1>
   <p id="mode" class="muted"></p>
 
-  <!-- Step 1 -->
-  <form id="f1">
-    <label for="company_name">Company name *</label>
-    <input id="company_name" name="company_name" type="text" required>
-    <label for="website_url">Website URL</label>
-    <input id="website_url" name="website_url" type="text" placeholder="https://example.com">
-    <label for="pitch_text">Pitch (text)</label>
-    <textarea id="pitch_text" name="pitch_text" placeholder="What you sell, to whom, and why now"></textarea>
-    <label for="deck">Pitch deck (PDF or PPTX, max 25 MB)</label>
-    <input id="deck" name="deck" type="file" accept=".pdf,.pptx">
-    <label for="goal">Goal</label>
-    <input id="goal" name="goal" type="text" placeholder="e.g. 20 meetings in 30 days">
-    <label for="target_preferences">Target preferences</label>
-    <input id="target_preferences" name="target_preferences" type="text" placeholder="e.g. US logistics companies, 50-500 staff, VP Ops">
-    <label for="competitors">Known competitors (comma separated)</label>
-    <input id="competitors" name="competitors" type="text">
-    <button type="submit">Analyze</button>
-  </form>
-  <p id="e1" class="err"></p>
+  <nav id="tabs">
+    <button data-tab="inputs" class="active">1. Inputs</button>
+    <button data-tab="analysis" disabled>2. Analysis</button>
+    <button data-tab="questions" disabled>3. Questions</button>
+    <button data-tab="answers" disabled>4. Answers</button>
+    <button data-tab="strategy" disabled>5. Strategy</button>
+    <button data-tab="leads" disabled>6. Leads &amp; drafts</button>
+    <button data-tab="final" disabled>7. Final report</button>
+  </nav>
 
-  <!-- Step 2 -->
-  <section id="s2" class="hidden">
-    <h2>What we inferred (edit anything wrong)</h2>
+  <!-- 1. Inputs -->
+  <section id="tab-inputs" class="tab active">
+    <form id="f-inputs">
+      <fieldset><legend>Company</legend>
+        <label for="company_name">Company name *</label>
+        <input id="company_name" name="company_name" type="text" required>
+        <label for="website_url">Website URL</label>
+        <input id="website_url" name="website_url" type="text" placeholder="https://yourcompany.com">
+        <label for="pitch_text">Pitch (text)</label>
+        <textarea id="pitch_text" name="pitch_text" placeholder="What you sell, to whom, and why now"></textarea>
+        <label for="deck">Pitch deck (PDF or PPTX, max 25 MB)</label>
+        <input id="deck" name="deck" type="file" accept=".pdf,.pptx">
+      </fieldset>
+      <fieldset><legend>Goal and targets</legend>
+        <label for="goal">Goal</label>
+        <input id="goal" name="goal" type="text" placeholder="e.g. 20 meetings in 30 days">
+        <label for="target_preferences">Target preferences</label>
+        <input id="target_preferences" name="target_preferences" type="text" placeholder="e.g. US logistics companies, 50-500 staff, VP Ops">
+        <label for="competitors">Known competitors (comma separated)</label>
+        <input id="competitors" name="competitors" type="text">
+      </fieldset>
+      <fieldset><legend>Sender (used in email drafts)</legend>
+        <label for="sender_name">Sender name *</label>
+        <input id="sender_name" name="sender_name" type="text">
+        <label for="sender_title">Sender title</label>
+        <input id="sender_title" name="sender_title" type="text">
+        <label for="sender_email">Sender email *</label>
+        <input id="sender_email" name="sender_email" type="email">
+        <label for="postal_address">Postal address (required in every email) *</label>
+        <input id="postal_address" name="postal_address" type="text">
+      </fieldset>
+      <fieldset><legend>Leads</legend>
+        <label for="leads_csv">Leads CSV (company_name, company_domain, contact_name, contact_title, email, email_status, signal_type, signal_summary, signal_date, signal_url)</label>
+        <input id="leads_csv" name="leads_csv" type="file" accept=".csv">
+        <label><input type="checkbox" id="use_sample" name="use_sample" value="true"> Use sample leads (fictional demo data, labelled SAMPLE)</label>
+        <label for="do_not_contact">Do-not-contact list (emails or domains)</label>
+        <textarea id="do_not_contact" name="do_not_contact" style="min-height:50px"></textarea>
+      </fieldset>
+      <button type="submit">Analyze</button>
+    </form>
+    <p id="e-inputs" class="err"></p>
+  </section>
+
+  <!-- 2. Analysis -->
+  <section id="tab-analysis" class="tab">
     <div id="sources" class="muted"></div>
     <div id="warnings"></div>
+    <h2>What the model inferred (edit anything wrong)</h2>
     <table id="profile"></table>
-    <h2>Questions</h2>
-    <form id="f2"><div id="questions"></div><button type="submit">Generate GTM strategy</button></form>
-    <p id="e2" class="err"></p>
+    <p id="comps-mentioned" class="muted"></p>
+    <button type="button" data-goto="questions">Next: questions</button>
   </section>
 
-  <!-- Step 3 -->
-  <section id="s3" class="hidden">
-    <h2>GTM strategy</h2>
+  <!-- 3. Questions -->
+  <section id="tab-questions" class="tab">
+    <h2>Follow-up questions from the model</h2>
+    <p class="muted">Chosen for the fields the model was least sure about. Answer them in the Answers tab.</p>
+    <ol id="qlist" class="q"></ol>
+    <button type="button" data-goto="answers">Next: write answers</button>
+  </section>
+
+  <!-- 4. Answers -->
+  <section id="tab-answers" class="tab">
+    <h2>Your answers</h2>
+    <form id="f-answers"><div id="answers"></div><button type="submit">Generate GTM strategy</button></form>
+    <p id="e-answers" class="err"></p>
+  </section>
+
+  <!-- 5. Strategy -->
+  <section id="tab-strategy" class="tab">
     <div id="strategy"></div>
-    <div class="noprint">
-      <button class="secondary" id="dlmd" type="button">Download (.md)</button>
-      <button class="secondary" type="button" onclick="window.print()">Print / save as PDF</button>
-      <button class="secondary" id="compbtn" type="button">Competitor report</button>
-    </div>
+    <button class="secondary" id="compbtn" type="button">Run competitor report</button>
     <div id="comp"></div>
-    <p id="e3" class="err"></p>
-
-    <h2>Leads and outreach drafts</h2>
-    <form id="f4">
-      <label for="leads_csv">Leads CSV (columns: company_name, company_domain, contact_name, contact_title, email, email_status, signal_summary, signal_date, signal_url ...)</label>
-      <input id="leads_csv" name="leads_csv" type="file" accept=".csv">
-      <label><input type="checkbox" name="use_sample" value="true"> Use sample leads (fictional demo data, labelled SAMPLE)</label>
-      <label for="do_not_contact">Do-not-contact list (emails or domains, comma or line separated)</label>
-      <textarea id="do_not_contact" name="do_not_contact" style="min-height:50px"></textarea>
-      <label for="sender_name">Sender name *</label>
-      <input id="sender_name" name="sender_name" type="text" required>
-      <label for="sender_title">Sender title</label>
-      <input id="sender_title" name="sender_title" type="text">
-      <label for="sender_email">Sender email *</label>
-      <input id="sender_email" name="sender_email" type="email" required>
-      <label for="postal_address">Postal address (required in every email) *</label>
-      <input id="postal_address" name="postal_address" type="text" required>
-      <button type="submit">Score leads and draft emails</button>
-    </form>
-    <p class="muted">Approve-first: nothing is sent. Approved sequences can be exported and sent from your own mailbox.</p>
-    <p id="e4" class="err"></p>
+    <p id="e-strategy" class="err"></p>
+    <button type="button" id="leadsbtn">Score leads and draft emails</button>
+    <p class="muted">Uses the sender and leads you entered in the Inputs tab. Approve-first: nothing is sent.</p>
+    <p id="e-leads" class="err"></p>
   </section>
 
-  <!-- Step 4 -->
-  <section id="s4" class="hidden">
+  <!-- 6. Leads -->
+  <section id="tab-leads" class="tab">
     <div id="dropped" class="muted"></div>
     <div id="leads"></div>
-    <button id="export" type="button">Export approved sequences</button>
+    <button id="export" type="button" class="secondary">Export approved sequences (JSON)</button>
+    <button type="button" data-goto="final">Next: final report</button>
+  </section>
+
+  <!-- 7. Final -->
+  <section id="tab-final" class="tab">
+    <h2>Final report</h2>
+    <p>One PDF with your inputs, the analysis, every question and answer, the GTM strategy (ICPs, personas, positioning, channels, 7-day plan), the competitor report if you ran it, scored leads and all email drafts with their approval status.</p>
+    <div id="final-summary" class="muted"></div>
+    <button id="pdfbtn" type="button">Download final PDF</button>
   </section>
 </main>
 
 <script>
-let SID = null;
+let SID = null, QS = [];
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));
+
+function show(tab) {
+  document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("active", b.dataset.tab === tab));
+  document.querySelectorAll(".tab").forEach(s => s.classList.toggle("active", s.id === "tab-" + tab));
+  window.scrollTo(0, 0);
+}
+function enable(...tabs) { tabs.forEach(t => document.querySelector(`#tabs [data-tab="${t}"]`).disabled = false); }
+function disableFrom(...tabs) { tabs.forEach(t => document.querySelector(`#tabs [data-tab="${t}"]`).disabled = true); }
+document.querySelectorAll("#tabs button").forEach(b => b.onclick = () => show(b.dataset.tab));
+document.querySelectorAll("[data-goto]").forEach(b => b.onclick = () => show(b.dataset.goto));
 
 async function call(url, opts, errEl, btn) {
   errEl.textContent = "";
@@ -123,16 +172,21 @@ async function call(url, opts, errEl, btn) {
 }
 
 fetch("/api/config").then(r => r.json()).then(c => {
-  $("mode").textContent = c.mock ? "MOCK MODE: outputs are canned placeholders, not analysis."
+  $("mode").textContent = c.mock ? "MOCK MODE: model outputs are canned placeholders, not analysis."
     : (c.key_present ? `Model: ${c.model}` : "GEMINI_API_KEY is not set on the server; analysis will fail.");
 });
 
-$("f1").onsubmit = async (ev) => {
+// 1 -> 2,3,4
+$("f-inputs").onsubmit = async (ev) => {
   ev.preventDefault();
-  const j = await call("/api/analyze", {method: "POST", body: new FormData(ev.target)}, $("e1"), ev.submitter);
+  const fd = new FormData();
+  for (const k of ["company_name", "website_url", "pitch_text", "goal", "target_preferences", "competitors"]) fd.append(k, $(k).value);
+  if ($("deck").files[0]) fd.append("deck", $("deck").files[0]);
+  const j = await call("/api/analyze", {method: "POST", body: fd}, $("e-inputs"), ev.submitter);
   if (!j) return;
-  SID = j.session_id;
-  $("sources").innerHTML = `Read ${j.pages_read.length} page(s)${j.deck_slides ? `, ${j.deck_slides} slide(s)` : ""}: ` +
+  SID = j.session_id; QS = j.questions;
+  $("sources").innerHTML = `Read ${j.pages_read.length} website page(s)` +
+    (j.deck_slides ? `, ${j.deck_slides} deck slide(s) (${j.deck_text_chars} characters of text)` : "") + ". " +
     j.pages_read.map(p => `<a href="${esc(p.url)}" target="_blank" rel="noopener">${esc(p.url)}</a>`).join(", ") +
     (j.pages_skipped.length ? `<br>Skipped: ${j.pages_skipped.map(s => esc(s.url + " (" + s.reason + ")")).join(", ")}` : "");
   $("warnings").innerHTML = j.warnings.map(w => `<p class="warn">${esc(w)}</p>`).join("");
@@ -140,55 +194,69 @@ $("f1").onsubmit = async (ev) => {
     Object.entries(j.profile).filter(([k, v]) => v && typeof v === "object" && "value" in v).map(([k, v]) =>
       `<tr><td>${esc(k)}</td><td><input type="text" data-field="${esc(k)}" value="${esc(v.value)}"></td>` +
       `<td>${Math.round(v.confidence * 100)}%</td><td>${esc(v.evidence)}</td></tr>`).join("");
-  $("questions").innerHTML = j.questions.map(q => {
+  $("comps-mentioned").textContent = (j.profile.competitors_mentioned || []).length ? "Competitors found in your sources: " + j.profile.competitors_mentioned.join(", ") : "";
+  $("qlist").innerHTML = QS.map(q => `<li>${esc(q.text)}<br><span class="muted">Fills: ${esc(q.fills_field)} · ${esc(q.why_asked)}</span></li>`).join("");
+  $("answers").innerHTML = QS.map(q => {
     let input;
     if (q.type === "single_choice") input = `<select name="${esc(q.id)}"><option value=""></option>${q.options.map(o => `<option>${esc(o)}</option>`).join("")}</select>`;
     else if (q.type === "multi_choice") input = q.options.map(o => `<label><input type="checkbox" name="${esc(q.id)}" value="${esc(o)}"> ${esc(o)}</label>`).join("");
     else if (q.type === "number") input = `<input type="number" name="${esc(q.id)}">`;
-    else input = `<input type="text" name="${esc(q.id)}">`;
-    return `<label>${esc(q.text)} <span class="muted">(${esc(q.why_asked)})</span></label>${input}`;
+    else input = `<textarea name="${esc(q.id)}" style="min-height:60px"></textarea>`;
+    return `<label>${esc(q.id)}. ${esc(q.text)}</label>${input}`;
   }).join("");
-  $("s2").classList.remove("hidden");
-  $("s3").classList.add("hidden"); $("s4").classList.add("hidden");
+  disableFrom("strategy", "leads", "final");
+  enable("analysis", "questions", "answers");
+  show("analysis");
 };
 
-$("f2").onsubmit = async (ev) => {
+// 4 -> 5
+$("f-answers").onsubmit = async (ev) => {
   ev.preventDefault();
   const fd = new FormData(ev.target), answers = {};
   for (const [k, v] of fd.entries()) { if (k in answers) answers[k] = [].concat(answers[k], v); else answers[k] = v; }
   const profile_edits = {};
   document.querySelectorAll("#profile input[data-field]").forEach(i => profile_edits[i.dataset.field] = i.value);
   const j = await call("/api/strategy", {method: "POST", headers: {"content-type": "application/json"},
-    body: JSON.stringify({session_id: SID, answers, profile_edits})}, $("e2"), ev.submitter);
+    body: JSON.stringify({session_id: SID, answers, profile_edits})}, $("e-answers"), ev.submitter);
   if (!j) return;
   const s = j.strategy, li = (a) => (a || []).map(x => `<li>${esc(x)}</li>`).join("");
-  $("strategy").innerHTML = `<p>${esc(s.summary)}</p><h2>ICPs</h2>` +
+  $("strategy").innerHTML = `<h2>Summary</h2><p>${esc(s.summary)}</p><h2>Ideal customer profiles</h2>` +
     (s.icps || []).map(i => `<p><b>${esc(i.rank)}. ${esc(i.name)}</b><br>${esc(i.why)}<br><span class="muted">Urgency ${esc(i.urgency)} · Reachability ${esc(i.reachability)} · Budget ${esc(i.budget)} · Triggers: ${esc((i.triggers||[]).join(", "))} · Sources: ${esc((i.citations||[]).join(", "))}</span></p>`).join("") +
     `<h2>Personas</h2><ul>${(s.personas || []).map(p => `<li><b>${esc(p.title)}</b>: ${esc(p.what_they_care_about)} (pains: ${esc((p.pains||[]).join(", "))})</li>`).join("")}</ul>` +
     `<h2>Positioning</h2><p>${esc(s.positioning)}</p><h2>Messaging</h2><ul>${li(s.messaging)}</ul>` +
     `<h2>Channels</h2><ol>${(s.channels || []).map(c => `<li>${esc(c.channel)}: ${esc(c.why)}</li>`).join("")}</ol>` +
     `<h2>7-day plan</h2><ul>${(s.seven_day_plan || []).map(d => `<li>Day ${esc(d.day)}: ${esc(d.task)}</li>`).join("")}</ul>` +
     `<h2>Assumptions to test</h2><ul>${li(s.assumptions_to_test)}</ul>`;
-  $("s3").classList.remove("hidden");
+  $("comp").innerHTML = "";
+  enable("strategy", "final"); disableFrom("leads");
+  updateFinal();
+  show("strategy");
 };
-
-$("dlmd").onclick = () => { window.location = `/api/report/${SID}.md`; };
 
 $("compbtn").onclick = async (ev) => {
   const j = await call("/api/competitors", {method: "POST", headers: {"content-type": "application/json"},
-    body: JSON.stringify({session_id: SID})}, $("e3"), ev.target);
+    body: JSON.stringify({session_id: SID})}, $("e-strategy"), ev.target);
   if (!j) return;
-  $("comp").innerHTML = "<h2>Competitors</h2>" + j.competitors.map(c =>
+  $("comp").innerHTML = "<h2>Competitors</h2>" + (j.competitors.map(c =>
     `<p><b>${esc(c.competitor?.name)}</b> <span class="pill">overlap ${esc(c.overlap_score)}</span><br>${esc(c.why_competitor)}</p>` +
     `<ul>${(c.signals || []).map(s => `<li>${esc(s.date)} · ${esc(s.type)}: ${esc(s.summary)} <a href="${esc(s.url)}" target="_blank" rel="noopener">source</a><br><span class="muted">${esc(s.implication)}</span></li>`).join("")}</ul>` +
     (c.signals_dropped ? `<p class="muted">${c.signals_dropped} signal(s) dropped for missing URL or date.</p>` : "") +
-    `<p>Counter-move: ${esc(c.counter_move)}</p>`).join("") || "<p>No competitors found.</p>";
+    `<p>Counter-move: ${esc(c.counter_move)}</p>`).join("") || "<p>No competitors found.</p>");
+  updateFinal("competitors");
 };
 
-$("f4").onsubmit = async (ev) => {
-  ev.preventDefault();
-  const fd = new FormData(ev.target); fd.append("session_id", SID);
-  const j = await call("/api/leads", {method: "POST", body: fd}, $("e4"), ev.submitter);
+// 5 -> 6
+$("leadsbtn").onclick = async (ev) => {
+  for (const k of ["sender_name", "sender_email", "postal_address"]) if (!$(k).value.trim()) {
+    $("e-leads").textContent = "Fill in sender name, sender email and postal address in the Inputs tab first."; return;
+  }
+  const fd = new FormData();
+  fd.append("session_id", SID);
+  for (const k of ["sender_name", "sender_title", "sender_email", "postal_address", "do_not_contact"]) fd.append(k, $(k).value);
+  fd.append("sender_company", $("company_name").value);
+  if ($("use_sample").checked) fd.append("use_sample", "true");
+  if ($("leads_csv").files[0]) fd.append("leads_csv", $("leads_csv").files[0]);
+  const j = await call("/api/leads", {method: "POST", body: fd}, $("e-leads"), ev.target);
   if (!j) return;
   $("dropped").textContent = j.dropped.length ? `Removed: ${j.dropped.map(d => d.lead + " (" + d.reason + ")").join(", ")}` : "";
   $("leads").innerHTML = j.leads.map((l, i) => {
@@ -210,14 +278,24 @@ $("f4").onsubmit = async (ev) => {
     const box = cb.closest(".lead"), i = +box.dataset.i, emails = [];
     box.querySelectorAll("[data-f]").forEach(el => { const k = +el.dataset.k; emails[k] = emails[k] || {}; emails[k][el.dataset.f] = el.value; });
     const r = await call("/api/approve", {method: "POST", headers: {"content-type": "application/json"},
-      body: JSON.stringify({session_id: SID, lead_index: i, approved: cb.checked, emails})}, $("e4"));
+      body: JSON.stringify({session_id: SID, lead_index: i, approved: cb.checked, emails})}, $("e-leads"));
     box.querySelector(".status").textContent = r ? r.status : "";
     if (!r) cb.checked = !cb.checked;
   });
-  $("s4").classList.remove("hidden");
+  enable("leads"); updateFinal("leads");
+  show("leads");
 };
 
+const done = new Set();
+function updateFinal(part) {
+  if (part) done.add(part);
+  $("final-summary").textContent = "Included: inputs, analysis, questions and answers, strategy" +
+    (done.has("competitors") ? ", competitor report" : " (competitor report not run)") +
+    (done.has("leads") ? ", leads and drafts." : " (leads and drafts not generated yet).");
+}
+
 $("export").onclick = () => { window.location = `/api/export/${SID}`; };
+$("pdfbtn").onclick = () => { window.location = `/api/final/${SID}.pdf`; };
 </script>
 </body>
 </html>

@@ -1,6 +1,7 @@
 """S1 Intake: same-domain site crawl (robots.txt respected) and deck text extraction."""
 from __future__ import annotations
 
+import base64
 import io
 import re
 from html.parser import HTMLParser
@@ -117,8 +118,23 @@ def crawl_site(url: str, max_pages: int = MAX_PAGES) -> dict:
     return {"domain": domain, "pages": pages, "skipped": skipped}
 
 
+MAX_IMAGE_SLIDES = 8
+IMAGE_ONLY_CHARS = 20
+
+
+def _jpeg_b64(pil_image) -> str:
+    img = pil_image.convert("RGB")
+    img.thumbnail((1400, 1400))
+    buf = io.BytesIO()
+    img.save(buf, "JPEG", quality=80)
+    return base64.b64encode(buf.getvalue()).decode()
+
+
 def extract_deck(filename: str, data: bytes) -> dict:
-    """Extract text per slide/page from PDF or PPTX (FR-A4). Image-only slides are flagged, not OCR'd."""
+    """Extract text per slide/page from PDF or PPTX (FR-A4).
+
+    Slides with (almost) no text are rendered/pulled as images so the multimodal model can read them.
+    """
     if len(data) > MAX_DECK_BYTES:
         raise ValueError("Deck is larger than 25 MB.")
     name = filename.lower()
@@ -139,5 +155,39 @@ def extract_deck(filename: str, data: bytes) -> dict:
             slides.append({"slide": i, "text": re.sub(r"\s+", " ", " ".join(parts)).strip()})
     else:
         raise ValueError("Deck must be a .pdf or .pptx file.")
-    image_only = [s["slide"] for s in slides if len(s["text"]) < 20]
-    return {"filename": filename, "slides": slides, "image_only_slides": image_only}
+    image_only = [s["slide"] for s in slides if len(s["text"]) < IMAGE_ONLY_CHARS]
+    images: list[dict] = []
+    try:
+        if name.endswith(".pdf"):
+            images = _pdf_page_images(data, image_only[:MAX_IMAGE_SLIDES])
+        else:
+            images = _pptx_slide_images(data, image_only[:MAX_IMAGE_SLIDES])
+    except Exception:  # image extraction is best effort; text analysis still runs
+        images = []
+    return {"filename": filename, "slides": slides, "image_only_slides": image_only, "images": images}
+
+
+def _pdf_page_images(data: bytes, pages: list[int]) -> list[dict]:
+    import pypdfium2 as pdfium
+    out = []
+    doc = pdfium.PdfDocument(data)
+    for n in pages:
+        bitmap = doc[n - 1].render(scale=1.5)
+        out.append({"mime": "image/jpeg", "b64": _jpeg_b64(bitmap.to_pil()), "label": f"deck:slide-{n}"})
+    return out
+
+
+def _pptx_slide_images(data: bytes, slide_nums: list[int]) -> list[dict]:
+    """PPTX can't be rendered without LibreOffice, so send the largest picture on each image-only slide."""
+    from PIL import Image
+    from pptx import Presentation
+    from pptx.enum.shapes import MSO_SHAPE_TYPE
+    prs = Presentation(io.BytesIO(data))
+    out = []
+    for n in slide_nums:
+        pics = [sh for sh in prs.slides[n - 1].shapes if sh.shape_type == MSO_SHAPE_TYPE.PICTURE]
+        if not pics:
+            continue
+        biggest = max(pics, key=lambda sh: (sh.width or 0) * (sh.height or 0))
+        out.append({"mime": "image/jpeg", "b64": _jpeg_b64(Image.open(io.BytesIO(biggest.image.blob))), "label": f"deck:slide-{n}"})
+    return out

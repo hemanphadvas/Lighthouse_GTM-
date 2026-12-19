@@ -19,19 +19,22 @@ Tests: `python -m pytest -q` (runs in mock mode, no network).
 
 ## Flow
 
+The page has seven tabs: Inputs, Analysis, Questions, Answers, Strategy, Leads & drafts, Final report.
+
 1. **Analyze**: company name, website URL, pitch text and/or deck (PDF/PPTX), goal, target preferences, competitors.
    Crawls up to 10 same-domain pages (respects robots.txt, lists pages read and skipped), extracts deck text per slide,
-   then Gemini classifies the startup (business model, product layer, vertical, motion, buyer, ACV, stage...) with confidence and evidence per field,
+   sends slides with no text to Gemini as images (PDF pages rendered; PPTX: largest picture on the slide), then Gemini classifies the startup (business model, product layer, vertical, motion, buyer, ACV, stage...) with confidence and evidence per field,
    and writes 5-10 follow-up questions targeted at low-confidence fields.
 2. **Generate GTM strategy**: your edits and answers override inferred values (marked `source: founder`) in a Context Packet.
    Gemini writes summary, 2-3 ranked ICPs with citations, personas, positioning, messaging, channels, 7-day plan, assumptions.
-   Download as Markdown or print to PDF. **Competitor report** uses Gemini with Google Search grounding; signals without a URL and date are dropped.
+    **Competitor report** uses Gemini with Google Search grounding; signals without a URL and date are dropped.
 3. **Score leads and draft emails**: leads come only from your CSV or the bundled sample set (fictional, labelled SAMPLE, `.example` domains).
    Dedup + do-not-contact list. Gemini gives 5 sub-scores with evidence; code computes the 0-100 total with fixed weights and caps
    (no verified email = not sendable; signal older than 180 days caps timing). Gemini drafts a 3-touch sequence per lead;
    code appends sender identity, postal address, an AI-assistance disclosure and an unsubscribe line to every email.
 4. **Approve and export**: approve each sequence (blocked if no verified email). Approvals are written to `var/audit.jsonl`.
    Export approved sequences as JSON. **Nothing is sent.**
+5. **Final report**: one server-generated PDF with every input, the analysis table, all questions and answers, the strategy, competitor report, scored leads and every draft with its approval status.
 
 ## Guardrails
 
@@ -43,5 +46,5 @@ Tests: `python -m pytest -q` (runs in mock mode, no network).
 - Sending from the founder's mailbox (Gmail/Microsoft OAuth), SPF/DKIM/DMARC checks, daily caps, List-Unsubscribe header, reply tracking.
 - Prospect discovery via search + licensed email finder/verifier (CSV/sample only for now).
 - Accounts, workspaces, database: sessions are in memory and lost on restart.
-- OCR for image-only slides (flagged, not read). Branded server-side PDF (browser print instead).
+- PPTX slides made of shapes/charts (no picture) can't be rendered without LibreOffice; they are flagged, not read. PDF is plain, not branded.
 - Lighthouse weekly run, competitor alerts, reply classification, billing.

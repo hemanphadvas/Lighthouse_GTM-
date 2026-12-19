@@ -76,13 +76,15 @@ def _extract_json(text: str) -> Any:
         raise
 
 
-def _call(stage: str, prompt: str, system: str, json_mode: bool, grounded: bool) -> tuple[str, dict]:
+def _call(stage: str, prompt: str, system: str, json_mode: bool, grounded: bool,
+          images: list[dict] | None = None) -> tuple[str, dict]:
     key = os.environ.get("GEMINI_API_KEY")
     if not key:
         raise LLMError("GEMINI_API_KEY is not set. Export it, or run with GTM_MOCK=1 for offline demo output.")
     body: dict[str, Any] = {
         "systemInstruction": {"parts": [{"text": system}]},
-        "contents": [{"role": "user", "parts": [{"text": prompt}]}],
+        "contents": [{"role": "user", "parts": [{"text": prompt}] + [
+            {"inline_data": {"mime_type": im["mime"], "data": im["b64"]}} for im in (images or [])]}],
         "generationConfig": {"temperature": 0.4},
     }
     if grounded:
@@ -116,15 +118,24 @@ def _call(stage: str, prompt: str, system: str, json_mode: bool, grounded: bool)
     return text, cand.get("groundingMetadata", {})
 
 
-def generate_json(stage: str, prompt: str, system: str, grounded: bool = False) -> tuple[Any, dict]:
-    """Return (parsed_json, grounding_metadata). One retry on invalid JSON (NFR-2)."""
+# Last prompt per stage, kept so tests and the debug endpoint can show exactly what the model was sent.
+last_prompts: dict[str, dict[str, Any]] = {}
+
+
+def generate_json(stage: str, prompt: str, system: str, grounded: bool = False,
+                  images: list[dict] | None = None) -> tuple[Any, dict]:
+    """Return (parsed_json, grounding_metadata). One retry on invalid JSON (NFR-2).
+
+    images: list of {"mime", "b64", "label"} sent as inline image parts (multimodal) for image-only slides.
+    """
+    last_prompts[stage] = {"prompt": prompt, "images": [im.get("label", "") for im in images or []]}
     if is_mock():
         from . import mock
         return mock.respond(stage, prompt), {}
     last_err: Exception | None = None
     for attempt in range(2):
         p = prompt if attempt == 0 else prompt + "\n\nYour previous answer was not valid JSON. Return ONLY valid JSON."
-        text, grounding = _call(stage, p, system, json_mode=True, grounded=grounded)
+        text, grounding = _call(stage, p, system, json_mode=True, grounded=grounded, images=images)
         try:
             return _extract_json(text), grounding
         except (json.JSONDecodeError, ValueError) as e:

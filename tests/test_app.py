@@ -31,7 +31,7 @@ def test_full_flow_mock(tmp_path, monkeypatch):
     assert j["profile"]["company_name"]["value"] == "Acme"
     assert j["profile"]["company_name"]["source"] == "founder"
     assert 5 <= len(j["questions"]) <= 10
-    assert any("Slides" in w for w in j["warnings"])  # blank page flagged as image-only
+    assert any("sent to Gemini as images" in w for w in j["warnings"])  # blank page rendered and sent as image
     sid = j["session_id"]
 
     r = client.post("/api/strategy", json={"session_id": sid, "answers": {"Q1": "10k-50k"}, "profile_edits": {"vertical": "trucking"}})
