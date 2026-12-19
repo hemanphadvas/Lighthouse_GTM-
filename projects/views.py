@@ -42,11 +42,13 @@ def endpoint(method):
             except json.JSONDecodeError:
                 return fail("Invalid JSON.")
             except llm.LLMError as exc:
+                log.warning("Generation failed for user %s: %s", request.user.pk, str(exc)[:300])
+                if isinstance(exc, llm.LLMUserError):
+                    return fail(str(exc), 502)
                 reason = str(exc).split(":")[0]
-                log.warning("Generation failed for user %s", request.user.pk)
                 if re.fullmatch(r"Gemini returned HTTP [0-9]{3}", reason):
                     return fail(f"{reason}. Check the model, key and quota.", 502)
-                return fail("Gemini could not complete this step. Retry or check your model settings.", 502)
+                return fail("The AI model could not complete this step. Retry or check your model settings.", 502)
             except Exception as exc:
                 log.error("Project request failed: %s", type(exc).__name__)
                 return fail("This step could not be completed. Your last saved version is unchanged.", 500)
@@ -70,7 +72,7 @@ def result(project):
 
 
 def allow_generation(user):
-    services.require(llm.is_mock() or os.getenv("GEMINI_API_KEY"), "Configure GEMINI_API_KEY and restart Docker.")
+    services.require(llm.is_mock() or llm.api_key(), "Set OPENAI_API_KEY (or GEMINI_API_KEY) and redeploy.")
     key = f"generation:{user.pk}"
     if not cache.add(key, 1, 60) and cache.incr(key) > 15:
         raise ValidationError("Too many requests. Wait one minute.")

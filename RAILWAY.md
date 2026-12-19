@@ -18,7 +18,7 @@ Skip adding PostgreSQL to the Railway project. In Supabase, open **Connect** and
    | `DJANGO_SECRET_KEY` | A new random value, kept stable across deploys |
    | `GTM_MOCK` | `1` for a demo, or `0` with a live API key |
    | `GEMINI_API_KEY` | Required for live generation only |
-   | `GEMINI_MODEL` | Optional override for `gemini-flash-latest` |
+   | `GEMINI_MODEL` | Optional override for `gemini-3.5-flash-lite` |
 
    Generate a secret locally with `python -c "import secrets; print(secrets.token_urlsafe(64))"`. Paste only the output into Railway. Never commit secrets. If you already linked `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER` and `PGPASSWORD`, those work without `DATABASE_URL`. URL parameters take precedence. Keep any SSL settings supplied by the provider.
 

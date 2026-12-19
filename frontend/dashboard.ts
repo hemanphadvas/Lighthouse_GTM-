@@ -100,7 +100,9 @@ export class Dashboard {
     if (response.status===401) location.replace('/login/');
     if (!response.ok) {
       const data = await response.json().catch(()=>({}));
-      throw new Error(data.error || 'Could not complete this step. Please try again.');
+      throw new Error(data.error || (response.status===504
+        ? 'This step took longer than the server allows. Try again.'
+        : `Could not complete this step (error ${response.status}). Please try again.`));
     }
     if (download) {
       const a = document.createElement('a');

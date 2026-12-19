@@ -33,7 +33,9 @@ class Auth {
         method: 'POST', headers: {'Content-Type':'application/json', 'X-CSRFToken':token},
         body: JSON.stringify(body)
       });
-      const result = await response.json();
+      const result = await response.json().catch(() => ({
+        error: `Server error (${response.status}). Open /healthz/ to check the setup.`
+      }));
       if (check && response.status === 401) {
         if (this.account) location.replace('/login/');
       } else if (!response.ok) {

@@ -1,5 +1,6 @@
 services:
   db:
+    profiles: ["local-db"]
     image: postgres:17
     environment:
       POSTGRES_USER: copilot
@@ -15,19 +16,17 @@ services:
   web:
     build: .
     command: ["sh", "-c", "python manage.py migrate --noinput && exec python manage.py runserver 0.0.0.0:8000 --noreload"]
-    depends_on:
-      db:
-        condition: service_healthy
     environment:
-      PGHOST: db
-      PGPORT: "5432"
-      PGDATABASE: copilot
-      PGUSER: copilot
-      PGPASSWORD: ${PGPASSWORD:?Run python dev.py}
+      PGHOST: ${PGHOST:-db}
+      PGPORT: ${PGPORT:-5432}
+      PGDATABASE: ${PGDATABASE:-copilot}
+      PGUSER: ${PGUSER:-copilot}
+      PGPASSWORD: ${PGPASSWORD:?Set PGPASSWORD in .env}
+      PGSSLMODE: ${PGSSLMODE:-disable}
       DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?Run python dev.py}
       DJANGO_DEBUG: "1"
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
-      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-flash-latest}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.5-flash-lite}
       GTM_MOCK: ${GTM_MOCK:-}
     ports:
       - "127.0.0.1:8000:8000"

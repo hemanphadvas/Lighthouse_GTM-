@@ -14,11 +14,16 @@ from typing import Any
 
 import httpx
 
+OPENAI_BASE = "https://api.openai.com/v1"
 API_BASE = "https://generativelanguage.googleapis.com/v1beta"
 
 
 class LLMError(RuntimeError):
     pass
+
+
+class LLMUserError(LLMError):
+    """An LLMError whose message is safe and useful to show to the user."""
 
 
 class UsageLedger:
@@ -53,15 +58,32 @@ class UsageLedger:
 ledger = UsageLedger()
 
 
+def provider() -> str:
+    """openai or gemini. LLM_PROVIDER wins; otherwise OpenAI whenever OPENAI_API_KEY is set."""
+    chosen = os.environ.get("LLM_PROVIDER", "").strip().lower()
+    if chosen in {"openai", "gemini"}:
+        return chosen
+    return "openai" if os.getenv("OPENAI_API_KEY") else "gemini"
+
+
+def api_key() -> str | None:
+    return os.getenv("OPENAI_API_KEY" if provider() == "openai" else "GEMINI_API_KEY")
+
+
 def is_mock() -> bool:
     mode = os.environ.get("GTM_MOCK", "").lower()
     if not mode and os.getenv("DJANGO_SETTINGS_MODULE"):
-        return not bool(os.getenv("GEMINI_API_KEY"))
+        return not bool(api_key())
     return mode in {"1", "true", "yes"}
 
 
+TIMEOUT = float(os.environ.get("LLM_TIMEOUT") or os.environ.get("GEMINI_TIMEOUT", "60"))
+
+
 def model_name() -> str:
-    return os.environ.get("GEMINI_MODEL", "gemini-flash-latest")
+    if provider() == "openai":
+        return os.environ.get("OPENAI_MODEL", "gpt-4o-mini")
+    return os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite")
 
 
 def _extract_json(text: str) -> Any:
@@ -79,8 +101,61 @@ def _extract_json(text: str) -> Any:
         raise
 
 
+def _call_openai(stage: str, prompt: str, system: str, json_mode: bool,
+                 images: list[dict] | None = None) -> tuple[str, dict]:
+    key = os.environ.get("OPENAI_API_KEY")
+    if not key:
+        raise LLMUserError("OPENAI_API_KEY is not set.")
+    content: list[dict[str, Any]] = [{"type": "text", "text": prompt}] + [
+        {"type": "image_url", "image_url": {"url": f"data:{im['mime']};base64,{im['b64']}"}}
+        for im in (images or [])]
+    body: dict[str, Any] = {
+        "model": model_name(),
+        "temperature": 0.4,
+        "messages": [
+            {"role": "system", "content": system + ("\nRespond with valid JSON only." if json_mode else "")},
+            {"role": "user", "content": content},
+        ],
+    }
+    if json_mode:
+        body["response_format"] = {"type": "json_object"}
+    model = body["model"]
+    t0 = time.monotonic()
+    try:
+        r = httpx.post(f"{OPENAI_BASE}/chat/completions",
+                       headers={"authorization": f"Bearer {key}", "content-type": "application/json"},
+                       json=body, timeout=httpx.Timeout(TIMEOUT, connect=10))
+    except httpx.TimeoutException as e:
+        ledger.add(stage, model, {}, int((time.monotonic() - t0) * 1000), False)
+        raise LLMUserError(f"OpenAI did not answer within {TIMEOUT:.0f} seconds. Try again.") from e
+    except httpx.HTTPError as e:
+        ledger.add(stage, model, {}, int((time.monotonic() - t0) * 1000), False)
+        raise LLMError(f"OpenAI request failed: {e}") from e
+    latency = int((time.monotonic() - t0) * 1000)
+    if r.status_code != 200:
+        ledger.add(stage, model, {}, latency, False)
+        if r.status_code == 429:
+            raise LLMUserError("OpenAI rate limit or quota reached (HTTP 429). Check billing/credits on platform.openai.com.")
+        if r.status_code == 404:
+            raise LLMUserError(f"OpenAI model '{model}' not found (HTTP 404). Fix OPENAI_MODEL.")
+        if r.status_code in (401, 403):
+            raise LLMUserError(f"OpenAI rejected the API key (HTTP {r.status_code}). Check OPENAI_API_KEY.")
+        raise LLMError(f"OpenAI returned HTTP {r.status_code}: {r.text[:400]}")
+    data = r.json()
+    usage = data.get("usage", {})
+    ledger.add(stage, model, {"promptTokenCount": usage.get("prompt_tokens", 0),
+                              "candidatesTokenCount": usage.get("completion_tokens", 0)}, latency, True)
+    try:
+        return data["choices"][0]["message"]["content"] or "", {}
+    except (KeyError, IndexError) as e:
+        raise LLMError(f"OpenAI returned no content: {json.dumps(data)[:400]}") from e
+
+
 def _call(stage: str, prompt: str, system: str, json_mode: bool, grounded: bool,
           images: list[dict] | None = None) -> tuple[str, dict]:
+    if provider() == "openai":
+        # No Google Search grounding on OpenAI; the model answers from the prompt alone.
+        return _call_openai(stage, prompt, system, json_mode, images)
     key = os.environ.get("GEMINI_API_KEY")
     if not key:
         raise LLMError("GEMINI_API_KEY is not set. Export it, or run with GTM_MOCK=1 for offline demo output.")
@@ -88,7 +163,7 @@ def _call(stage: str, prompt: str, system: str, json_mode: bool, grounded: bool,
         "systemInstruction": {"parts": [{"text": system}]},
         "contents": [{"role": "user", "parts": [{"text": prompt}] + [
             {"inline_data": {"mime_type": im["mime"], "data": im["b64"]}} for im in (images or [])]}],
-        "generationConfig": {"temperature": 0.4},
+        "generationConfig": {"temperature": 0.4, "thinkingConfig": {"thinkingLevel": "low"}},
     }
     if grounded:
         # Google Search grounding; JSON mime type is not combined with tools, so JSON is parsed from text.
@@ -97,19 +172,35 @@ def _call(stage: str, prompt: str, system: str, json_mode: bool, grounded: bool,
         body["generationConfig"]["responseMimeType"] = "application/json"
     model = model_name()
     t0 = time.monotonic()
-    try:
-        r = httpx.post(
+
+    def post():
+        return httpx.post(
             f"{API_BASE}/models/{model}:generateContent",
             headers={"x-goog-api-key": key, "content-type": "application/json"},
             json=body,
-            timeout=120,
+            timeout=httpx.Timeout(TIMEOUT, connect=10),
         )
+    try:
+        r = post()
+        if r.status_code == 400 and "thinking" in r.text.lower():
+            # Older models reject thinkingLevel; retry with their default.
+            body["generationConfig"].pop("thinkingConfig", None)
+            r = post()
+    except httpx.TimeoutException as e:
+        ledger.add(stage, model, {}, int((time.monotonic() - t0) * 1000), False)
+        raise LLMUserError(f"Gemini did not answer within {TIMEOUT:.0f} seconds. Try again.") from e
     except httpx.HTTPError as e:
         ledger.add(stage, model, {}, int((time.monotonic() - t0) * 1000), False)
         raise LLMError(f"Gemini request failed: {e}") from e
     latency = int((time.monotonic() - t0) * 1000)
     if r.status_code != 200:
         ledger.add(stage, model, {}, latency, False)
+        if r.status_code == 429:
+            raise LLMUserError("Gemini rate limit or quota reached (HTTP 429). Wait a minute or use a paid API key.")
+        if r.status_code == 404:
+            raise LLMUserError(f"Gemini model '{model}' not found (HTTP 404). Fix GEMINI_MODEL.")
+        if r.status_code in (401, 403):
+            raise LLMUserError(f"Gemini rejected the API key (HTTP {r.status_code}). Check GEMINI_API_KEY.")
         raise LLMError(f"Gemini returned HTTP {r.status_code}: {r.text[:400]}")
     data = r.json()
     ledger.add(stage, model, data.get("usageMetadata", {}), latency, True)
