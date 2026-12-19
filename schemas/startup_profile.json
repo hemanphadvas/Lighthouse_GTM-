@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "startup_profile",
+  "type": "object",
+  "$defs": {
+    "field": {
+      "type": "object",
+      "required": ["value", "confidence", "evidence", "source"],
+      "properties": {
+        "value": {},
+        "confidence": {"type": "number", "minimum": 0, "maximum": 1},
+        "evidence": {"type": "string", "description": "URL or 'deck:slide-N' or 'answer:Q-ID'"},
+        "source": {"enum": ["website", "deck", "founder", "inferred"]}
+      }
+    }
+  },
+  "required": ["company_name", "business_model", "product_layer", "vertical", "sales_motion", "economic_buyer", "pricing_model", "acv_band", "stage", "pain", "value_prop"],
+  "properties": {
+    "company_name": {"$ref": "#/$defs/field"},
+    "business_model": {"$ref": "#/$defs/field", "description": "B2B | B2C | B2B2C | D2C | marketplace | B2G"},
+    "product_layer": {"$ref": "#/$defs/field", "description": "vertical_saas | horizontal_saas | api_devtool | data_infra | fintech_infra | hardware_software | services_led | marketplace"},
+    "vertical": {"$ref": "#/$defs/field"},
+    "sales_motion": {"$ref": "#/$defs/field", "description": "product_led | sales_led | hybrid | partner"},
+    "economic_buyer": {"$ref": "#/$defs/field"},
+    "end_user": {"$ref": "#/$defs/field"},
+    "pricing_model": {"$ref": "#/$defs/field"},
+    "acv_band": {"$ref": "#/$defs/field", "description": "<1k | 1k-10k | 10k-50k | >50k USD"},
+    "stage": {"$ref": "#/$defs/field"},
+    "traction": {"$ref": "#/$defs/field"},
+    "pain": {"$ref": "#/$defs/field"},
+    "value_prop": {"$ref": "#/$defs/field"},
+    "proof_points": {"type": "array", "items": {"$ref": "#/$defs/field"}},
+    "competitors_mentioned": {"type": "array", "items": {"$ref": "#/$defs/field"}}
+  }
+}
