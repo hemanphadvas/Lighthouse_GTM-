@@ -5,6 +5,7 @@ import base64
 import io
 import ipaddress
 import socket
+import threading
 import time
 import re
 from html.parser import HTMLParser
@@ -153,6 +154,7 @@ def crawl_site(url: str, max_pages: int = MAX_PAGES) -> dict:
 
 MAX_IMAGE_SLIDES = 8
 IMAGE_ONLY_CHARS = 20
+_pdf_lock = threading.Lock()
 
 
 def _jpeg_b64(pil_image) -> str:
@@ -203,10 +205,17 @@ def extract_deck(filename: str, data: bytes) -> dict:
 def _pdf_page_images(data: bytes, pages: list[int]) -> list[dict]:
     import pypdfium2 as pdfium
     out = []
-    doc = pdfium.PdfDocument(data)
-    for n in pages:
-        bitmap = doc[n - 1].render(scale=1.5)
-        out.append({"mime": "image/jpeg", "b64": _jpeg_b64(bitmap.to_pil()), "label": f"deck:slide-{n}"})
+    # PDFium must not operate concurrently within a threaded Gunicorn worker.
+    with _pdf_lock, pdfium.PdfDocument(data) as doc:
+        for n in pages:
+            page = doc[n - 1]
+            scale = min(1.5, 1400 / max(page.get_size()))
+            bitmap = page.render(scale=scale)
+            try:
+                out.append({"mime": "image/jpeg", "b64": _jpeg_b64(bitmap.to_pil()), "label": f"deck:slide-{n}"})
+            finally:
+                bitmap.close()
+                page.close()
     return out
 
 

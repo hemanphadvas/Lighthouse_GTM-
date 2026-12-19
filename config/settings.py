@@ -1,10 +1,27 @@
 import os
 from pathlib import Path
 
+from django.core.exceptions import ImproperlyConfigured
+from psycopg.conninfo import conninfo_to_dict
+
 BASE_DIR = Path(__file__).resolve().parent.parent
-DEBUG = os.getenv("DJANGO_DEBUG") == "1"
+ON_RAILWAY = bool(os.getenv("RAILWAY_ENVIRONMENT_ID") or os.getenv("RAILWAY_PUBLIC_DOMAIN"))
+DEBUG = not ON_RAILWAY and os.getenv("DJANGO_DEBUG") == "1"
 SECRET_KEY = os.environ["DJANGO_SECRET_KEY"]
-ALLOWED_HOSTS = os.getenv("DJANGO_HOSTS", "localhost,127.0.0.1").split(",")
+ALLOWED_HOSTS = [host.strip() for host in os.getenv("DJANGO_HOSTS", "").split(",") if host.strip()]
+if ON_RAILWAY:
+    ALLOWED_HOSTS.append("healthcheck.railway.app")
+    if os.getenv("RAILWAY_PUBLIC_DOMAIN"):
+        ALLOWED_HOSTS.append(os.environ["RAILWAY_PUBLIC_DOMAIN"])
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+    SECURE_HSTS_SECONDS = 3600
+elif not ALLOWED_HOSTS:
+    ALLOWED_HOSTS = ["localhost", "127.0.0.1"]
+
+CSRF_TRUSTED_ORIGINS = [
+    origin.strip() for origin in os.getenv("DJANGO_CSRF_TRUSTED_ORIGINS", "").split(",")
+    if origin.strip()
+]
 ROOT_URLCONF = "config.urls"
 INSTALLED_APPS = [
     "django.contrib.auth", "django.contrib.contenttypes", "django.contrib.sessions",
@@ -12,20 +29,41 @@ INSTALLED_APPS = [
 ]
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
-DATABASES = {"default": {
-    "ENGINE": "django.db.backends.postgresql",
-    "NAME": os.getenv("PGDATABASE", "copilot"),
-    "USER": os.getenv("PGUSER", "copilot"),
-    "PASSWORD": os.getenv("PGPASSWORD", ""),
-    "HOST": os.getenv("PGHOST", "127.0.0.1"),
-    "PORT": os.getenv("PGPORT", "5432"),
-}}
+
+
+def postgres_config():
+    url = os.getenv("DATABASE_URL")
+    if url and not url.startswith(("postgres://", "postgresql://")):
+        raise ImproperlyConfigured("DATABASE_URL must point to PostgreSQL.")
+    options = conninfo_to_dict(url) if url else {}
+    database = {
+        "ENGINE": "django.db.backends.postgresql",
+        "NAME": options.pop("dbname", os.getenv("PGDATABASE", "copilot")),
+        "USER": options.pop("user", os.getenv("PGUSER", "copilot")),
+        "PASSWORD": options.pop("password", os.getenv("PGPASSWORD", "")),
+        "HOST": options.pop("host", os.getenv("PGHOST", "127.0.0.1")),
+        "PORT": options.pop("port", os.getenv("PGPORT", "5432")),
+        "CONN_MAX_AGE": 0,
+    }
+    if ON_RAILWAY and not url and not all(os.getenv(v) for v in (
+        "PGHOST", "PGDATABASE", "PGUSER", "PGPASSWORD"
+    )):
+        raise ImproperlyConfigured("Link the Railway PostgreSQL service using DATABASE_URL or PG variables.")
+    options.setdefault("connect_timeout", 8)
+    if os.getenv("PGSSLMODE"):
+        options.setdefault("sslmode", os.environ["PGSSLMODE"])
+    database["OPTIONS"] = options
+    return database
+
+
+DATABASES = {"default": postgres_config()}
 AUTH_USER_MODEL = "accounts.User"
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation." + name, "OPTIONS": options}
@@ -40,10 +78,13 @@ SESSION_COOKIE_AGE = 7 * 86400
 SESSION_COOKIE_HTTPONLY = True
 SESSION_COOKIE_SECURE = CSRF_COOKIE_SECURE = not DEBUG
 SECURE_SSL_REDIRECT = not DEBUG
+SECURE_REDIRECT_EXEMPT = [r"^healthz/$"]
 CSRF_FAILURE_VIEW = "accounts.views.csrf_error"
 STATIC_URL = "/static/"
-STATICFILES_DIRS = [BASE_DIR / "frontend/dist"]
-STATIC_ROOT = BASE_DIR / "build/static"
+# Angular emits the complete static tree during the Docker build.
+STATICFILES_DIRS = [BASE_DIR / "frontend/dist"] if DEBUG else []
+STATIC_ROOT = BASE_DIR / ("build/static" if DEBUG else "frontend/dist")
+WHITENOISE_MAX_AGE = 0  # Bundle names are stable. Revalidate on each release.
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 LOGGING = {
     "version": 1, "disable_existing_loggers": False,

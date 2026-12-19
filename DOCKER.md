@@ -44,4 +44,4 @@ Django serves the Angular shell and the API on one origin. GET /api/session/ set
 
 Database sessions provide immediate logout revocation without browser-managed bearer or refresh tokens. The HttpOnly session cookie lasts seven days by default. Authentication logs contain event names and internal user IDs where available. Duplicate signup returns 409 and can reveal account existence.
 
-Before public deployment disable debug, configure DJANGO_HOSTS, TLS, static hosting, private secrets and a least-privilege database role. Schedule clearsessions. Replace the per-process IP throttle with shared rate limiting and configure trusted proxy handling. Password recovery and email verification are outside this iteration.
+See [Railway deployment](RAILWAY.md) for the production container, TLS, secrets and database configuration. Schedule clearsessions and use shared rate limiting before scaling to multiple workers. Password recovery and email verification are outside this iteration.

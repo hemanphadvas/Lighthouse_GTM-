@@ -2,6 +2,7 @@
 import logging
 
 from django.contrib import auth
+from django.conf import settings
 from django.contrib.auth.password_validation import validate_password
 from django.core.cache import cache
 from django.core.exceptions import ValidationError
@@ -39,7 +40,10 @@ def session(request):
 def credentials(request, register=False):
     if request.user.is_authenticated:
         return error("Sign out before switching accounts.", 409)
-    key = f"auth:{request.META.get('REMOTE_ADDR')}"
+    address = request.META.get("REMOTE_ADDR")
+    if settings.ON_RAILWAY:
+        address = request.headers.get("X-Real-IP") or address
+    key = f"auth:{address}"
     cache.add(key, 0, 60)
     if cache.incr(key) > 15:
         return error("Too many attempts. Try again in a minute.", 429)
