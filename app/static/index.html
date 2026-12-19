@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lighthouse GTM</title>
+<style>
+  body { background: #fff; color: #111; font: 15px/1.5 system-ui, -apple-system, Segoe UI, Roboto, sans-serif; margin: 0; }
+  main { max-width: 760px; margin: 0 auto; padding: 32px 20px 80px; }
+  h1 { font-size: 20px; margin: 0 0 24px; }
+  h2 { font-size: 16px; margin: 32px 0 12px; }
+  label { display: block; font-size: 13px; color: #444; margin: 12px 0 4px; }
+  input[type=text], input[type=url], input[type=email], input[type=number], textarea, select {
+    width: 100%; box-sizing: border-box; padding: 8px 10px; border: 1px solid #ccc; border-radius: 4px; font: inherit; background: #fff; }
+  textarea { min-height: 80px; resize: vertical; }
+  button { margin-top: 16px; padding: 9px 18px; border: 1px solid #111; background: #111; color: #fff; border-radius: 4px; font: inherit; cursor: pointer; }
+  button.secondary { background: #fff; color: #111; }
+  button:disabled { opacity: .5; cursor: progress; }
+  .hidden { display: none; }
+  .muted { color: #666; font-size: 13px; }
+  .err { color: #b00020; white-space: pre-wrap; }
+  .warn { color: #8a5a00; font-size: 13px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  td, th { border-bottom: 1px solid #eee; padding: 6px 4px; text-align: left; vertical-align: top; }
+  .lead { border-top: 1px solid #ddd; padding: 12px 0; }
+  .pill { font-size: 12px; padding: 1px 6px; border: 1px solid #ccc; border-radius: 10px; }
+  pre { white-space: pre-wrap; font: inherit; }
+  @media print { form, button, .noprint { display: none !important; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Lighthouse GTM</h1>
+  <p id="mode" class="muted"></p>
+
+  <!-- Step 1 -->
+  <form id="f1">
+    <label for="company_name">Company name *</label>
+    <input id="company_name" name="company_name" type="text" required>
+    <label for="website_url">Website URL</label>
+    <input id="website_url" name="website_url" type="text" placeholder="https://example.com">
+    <label for="pitch_text">Pitch (text)</label>
+    <textarea id="pitch_text" name="pitch_text" placeholder="What you sell, to whom, and why now"></textarea>
+    <label for="deck">Pitch deck (PDF or PPTX, max 25 MB)</label>
+    <input id="deck" name="deck" type="file" accept=".pdf,.pptx">
+    <label for="goal">Goal</label>
+    <input id="goal" name="goal" type="text" placeholder="e.g. 20 meetings in 30 days">
+    <label for="target_preferences">Target preferences</label>
+    <input id="target_preferences" name="target_preferences" type="text" placeholder="e.g. US logistics companies, 50-500 staff, VP Ops">
+    <label for="competitors">Known competitors (comma separated)</label>
+    <input id="competitors" name="competitors" type="text">
+    <button type="submit">Analyze</button>
+  </form>
+  <p id="e1" class="err"></p>
+
+  <!-- Step 2 -->
+  <section id="s2" class="hidden">
+    <h2>What we inferred (edit anything wrong)</h2>
+    <div id="sources" class="muted"></div>
+    <div id="warnings"></div>
+    <table id="profile"></table>
+    <h2>Questions</h2>
+    <form id="f2"><div id="questions"></div><button type="submit">Generate GTM strategy</button></form>
+    <p id="e2" class="err"></p>
+  </section>
+
+  <!-- Step 3 -->
+  <section id="s3" class="hidden">
+    <h2>GTM strategy</h2>
+    <div id="strategy"></div>
+    <div class="noprint">
+      <button class="secondary" id="dlmd" type="button">Download (.md)</button>
+      <button class="secondary" type="button" onclick="window.print()">Print / save as PDF</button>
+      <button class="secondary" id="compbtn" type="button">Competitor report</button>
+    </div>
+    <div id="comp"></div>
+    <p id="e3" class="err"></p>
+
+    <h2>Leads and outreach drafts</h2>
+    <form id="f4">
+      <label for="leads_csv">Leads CSV (columns: company_name, company_domain, contact_name, contact_title, email, email_status, signal_summary, signal_date, signal_url ...)</label>
+      <input id="leads_csv" name="leads_csv" type="file" accept=".csv">
+      <label><input type="checkbox" name="use_sample" value="true"> Use sample leads (fictional demo data, labelled SAMPLE)</label>
+      <label for="do_not_contact">Do-not-contact list (emails or domains, comma or line separated)</label>
+      <textarea id="do_not_contact" name="do_not_contact" style="min-height:50px"></textarea>
+      <label for="sender_name">Sender name *</label>
+      <input id="sender_name" name="sender_name" type="text" required>
+      <label for="sender_title">Sender title</label>
+      <input id="sender_title" name="sender_title" type="text">
+      <label for="sender_email">Sender email *</label>
+      <input id="sender_email" name="sender_email" type="email" required>
+      <label for="postal_address">Postal address (required in every email) *</label>
+      <input id="postal_address" name="postal_address" type="text" required>
+      <button type="submit">Score leads and draft emails</button>
+    </form>
+    <p class="muted">Approve-first: nothing is sent. Approved sequences can be exported and sent from your own mailbox.</p>
+    <p id="e4" class="err"></p>
+  </section>
+
+  <!-- Step 4 -->
+  <section id="s4" class="hidden">
+    <div id="dropped" class="muted"></div>
+    <div id="leads"></div>
+    <button id="export" type="button">Export approved sequences</button>
+  </section>
+</main>
+
+<script>
+let SID = null;
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));
+
+async function call(url, opts, errEl, btn) {
+  errEl.textContent = "";
+  if (btn) { btn.disabled = true; btn.dataset.t = btn.textContent; btn.textContent = "Working..."; }
+  try {
+    const r = await fetch(url, opts);
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(typeof j.detail === "string" ? j.detail : JSON.stringify(j.detail || j));
+    return j;
+  } catch (e) { errEl.textContent = e.message; return null; }
+  finally { if (btn) { btn.disabled = false; btn.textContent = btn.dataset.t; } }
+}
+
+fetch("/api/config").then(r => r.json()).then(c => {
+  $("mode").textContent = c.mock ? "MOCK MODE: outputs are canned placeholders, not analysis."
+    : (c.key_present ? `Model: ${c.model}` : "GEMINI_API_KEY is not set on the server; analysis will fail.");
+});
+
+$("f1").onsubmit = async (ev) => {
+  ev.preventDefault();
+  const j = await call("/api/analyze", {method: "POST", body: new FormData(ev.target)}, $("e1"), ev.submitter);
+  if (!j) return;
+  SID = j.session_id;
+  $("sources").innerHTML = `Read ${j.pages_read.length} page(s)${j.deck_slides ? `, ${j.deck_slides} slide(s)` : ""}: ` +
+    j.pages_read.map(p => `<a href="${esc(p.url)}" target="_blank" rel="noopener">${esc(p.url)}</a>`).join(", ") +
+    (j.pages_skipped.length ? `<br>Skipped: ${j.pages_skipped.map(s => esc(s.url + " (" + s.reason + ")")).join(", ")}` : "");
+  $("warnings").innerHTML = j.warnings.map(w => `<p class="warn">${esc(w)}</p>`).join("");
+  $("profile").innerHTML = "<tr><th>Field</th><th>Value</th><th>Confidence</th><th>Evidence</th></tr>" +
+    Object.entries(j.profile).filter(([k, v]) => v && typeof v === "object" && "value" in v).map(([k, v]) =>
+      `<tr><td>${esc(k)}</td><td><input type="text" data-field="${esc(k)}" value="${esc(v.value)}"></td>` +
+      `<td>${Math.round(v.confidence * 100)}%</td><td>${esc(v.evidence)}</td></tr>`).join("");
+  $("questions").innerHTML = j.questions.map(q => {
+    let input;
+    if (q.type === "single_choice") input = `<select name="${esc(q.id)}"><option value=""></option>${q.options.map(o => `<option>${esc(o)}</option>`).join("")}</select>`;
+    else if (q.type === "multi_choice") input = q.options.map(o => `<label><input type="checkbox" name="${esc(q.id)}" value="${esc(o)}"> ${esc(o)}</label>`).join("");
+    else if (q.type === "number") input = `<input type="number" name="${esc(q.id)}">`;
+    else input = `<input type="text" name="${esc(q.id)}">`;
+    return `<label>${esc(q.text)} <span class="muted">(${esc(q.why_asked)})</span></label>${input}`;
+  }).join("");
+  $("s2").classList.remove("hidden");
+  $("s3").classList.add("hidden"); $("s4").classList.add("hidden");
+};
+
+$("f2").onsubmit = async (ev) => {
+  ev.preventDefault();
+  const fd = new FormData(ev.target), answers = {};
+  for (const [k, v] of fd.entries()) { if (k in answers) answers[k] = [].concat(answers[k], v); else answers[k] = v; }
+  const profile_edits = {};
+  document.querySelectorAll("#profile input[data-field]").forEach(i => profile_edits[i.dataset.field] = i.value);
+  const j = await call("/api/strategy", {method: "POST", headers: {"content-type": "application/json"},
+    body: JSON.stringify({session_id: SID, answers, profile_edits})}, $("e2"), ev.submitter);
+  if (!j) return;
+  const s = j.strategy, li = (a) => (a || []).map(x => `<li>${esc(x)}</li>`).join("");
+  $("strategy").innerHTML = `<p>${esc(s.summary)}</p><h2>ICPs</h2>` +
+    (s.icps || []).map(i => `<p><b>${esc(i.rank)}. ${esc(i.name)}</b><br>${esc(i.why)}<br><span class="muted">Urgency ${esc(i.urgency)} · Reachability ${esc(i.reachability)} · Budget ${esc(i.budget)} · Triggers: ${esc((i.triggers||[]).join(", "))} · Sources: ${esc((i.citations||[]).join(", "))}</span></p>`).join("") +
+    `<h2>Personas</h2><ul>${(s.personas || []).map(p => `<li><b>${esc(p.title)}</b>: ${esc(p.what_they_care_about)} (pains: ${esc((p.pains||[]).join(", "))})</li>`).join("")}</ul>` +
+    `<h2>Positioning</h2><p>${esc(s.positioning)}</p><h2>Messaging</h2><ul>${li(s.messaging)}</ul>` +
+    `<h2>Channels</h2><ol>${(s.channels || []).map(c => `<li>${esc(c.channel)}: ${esc(c.why)}</li>`).join("")}</ol>` +
+    `<h2>7-day plan</h2><ul>${(s.seven_day_plan || []).map(d => `<li>Day ${esc(d.day)}: ${esc(d.task)}</li>`).join("")}</ul>` +
+    `<h2>Assumptions to test</h2><ul>${li(s.assumptions_to_test)}</ul>`;
+  $("s3").classList.remove("hidden");
+};
+
+$("dlmd").onclick = () => { window.location = `/api/report/${SID}.md`; };
+
+$("compbtn").onclick = async (ev) => {
+  const j = await call("/api/competitors", {method: "POST", headers: {"content-type": "application/json"},
+    body: JSON.stringify({session_id: SID})}, $("e3"), ev.target);
+  if (!j) return;
+  $("comp").innerHTML = "<h2>Competitors</h2>" + j.competitors.map(c =>
+    `<p><b>${esc(c.competitor?.name)}</b> <span class="pill">overlap ${esc(c.overlap_score)}</span><br>${esc(c.why_competitor)}</p>` +
+    `<ul>${(c.signals || []).map(s => `<li>${esc(s.date)} · ${esc(s.type)}: ${esc(s.summary)} <a href="${esc(s.url)}" target="_blank" rel="noopener">source</a><br><span class="muted">${esc(s.implication)}</span></li>`).join("")}</ul>` +
+    (c.signals_dropped ? `<p class="muted">${c.signals_dropped} signal(s) dropped for missing URL or date.</p>` : "") +
+    `<p>Counter-move: ${esc(c.counter_move)}</p>`).join("") || "<p>No competitors found.</p>";
+};
+
+$("f4").onsubmit = async (ev) => {
+  ev.preventDefault();
+  const fd = new FormData(ev.target); fd.append("session_id", SID);
+  const j = await call("/api/leads", {method: "POST", body: fd}, $("e4"), ev.submitter);
+  if (!j) return;
+  $("dropped").textContent = j.dropped.length ? `Removed: ${j.dropped.map(d => d.lead + " (" + d.reason + ")").join(", ")}` : "";
+  $("leads").innerHTML = j.leads.map((l, i) => {
+    const d = j.drafts[i], sc = l.score;
+    return `<div class="lead" data-i="${i}">
+      <b>${esc(l.contact.name)}</b>, ${esc(l.contact.title)} at ${esc(l.company.name)}
+      <span class="pill">score ${sc.total}</span> <span class="pill">origin: ${esc(l.origin)}</span>
+      <span class="pill">email: ${esc(l.contact.email || "none")} (${esc(l.contact.email_status)})</span>
+      ${sc.hidden_by_default ? '<span class="pill">below 50</span>' : ""}
+      <div class="muted">${Object.entries(sc.parts).map(([k, p]) => `${esc(k)} ${p.points}: ${esc(p.evidence)}`).join(" · ")}</div>
+      ${sc.notes.length ? `<div class="warn">${sc.notes.map(esc).join("; ")}</div>` : ""}
+      ${d.emails.map((e, k) => `<label>Day ${e.day} subject</label><input type="text" data-k="${k}" data-f="subject" value="${esc(e.subject)}">
+        <textarea data-k="${k}" data-f="body" style="min-height:160px">${esc(e.body)}</textarea>`).join("")}
+      <label><input type="checkbox" class="approve" ${d.sendable ? "" : "disabled"}> Approve this sequence ${d.sendable ? "" : "(blocked: no verified email)"}</label>
+      <span class="muted status"></span>
+    </div>`;
+  }).join("");
+  document.querySelectorAll(".approve").forEach(cb => cb.onchange = async () => {
+    const box = cb.closest(".lead"), i = +box.dataset.i, emails = [];
+    box.querySelectorAll("[data-f]").forEach(el => { const k = +el.dataset.k; emails[k] = emails[k] || {}; emails[k][el.dataset.f] = el.value; });
+    const r = await call("/api/approve", {method: "POST", headers: {"content-type": "application/json"},
+      body: JSON.stringify({session_id: SID, lead_index: i, approved: cb.checked, emails})}, $("e4"));
+    box.querySelector(".status").textContent = r ? r.status : "";
+    if (!r) cb.checked = !cb.checked;
+  });
+  $("s4").classList.remove("hidden");
+};
+
+$("export").onclick = () => { window.location = `/api/export/${SID}`; };
+</script>
+</body>
+</html>

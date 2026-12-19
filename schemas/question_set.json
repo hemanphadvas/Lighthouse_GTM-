@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "question_set",
+  "type": "array",
+  "maxItems": 10,
+  "items": {
+    "type": "object",
+    "required": ["id", "text", "type", "fills_field"],
+    "properties": {
+      "id": {"type": "string"},
+      "text": {"type": "string"},
+      "type": {"enum": ["single_choice", "multi_choice", "short_text", "number"]},
+      "options": {"type": "array", "items": {"type": "string"}},
+      "fills_field": {"type": "string", "description": "startup_profile field this answer sets"},
+      "why_asked": {"type": "string"}
+    }
+  }
+}

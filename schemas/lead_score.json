@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "lead_score",
+  "description": "LLM fills sub-scores 0-1 with evidence; code computes total = sum(weight * sub) and applies caps.",
+  "type": "object",
+  "required": ["icp_fit", "persona_fit", "timing", "pain_match", "reachability"],
+  "properties": {
+    "icp_fit":      {"$ref": "#/$defs/sub", "x-weight": 30},
+    "persona_fit":  {"$ref": "#/$defs/sub", "x-weight": 20},
+    "timing":       {"$ref": "#/$defs/sub", "x-weight": 25},
+    "pain_match":   {"$ref": "#/$defs/sub", "x-weight": 15},
+    "reachability": {"$ref": "#/$defs/sub", "x-weight": 10}
+  },
+  "$defs": {"sub": {"type": "object", "required": ["score", "evidence"], "properties": {"score": {"type": "number", "minimum": 0, "maximum": 1}, "evidence": {"type": "string", "maxLength": 160}}}}
+}

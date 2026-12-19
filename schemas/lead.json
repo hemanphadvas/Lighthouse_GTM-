@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "lead",
+  "type": "object",
+  "required": ["company", "contact", "signals", "origin"],
+  "properties": {
+    "company": {"type": "object", "required": ["name", "domain"], "properties": {"name": {"type": "string"}, "domain": {"type": "string"}, "industry": {"type": "string"}, "size_band": {"type": "string"}, "region": {"type": "string"}}},
+    "contact": {"type": "object", "properties": {
+      "name": {"type": "string"}, "title": {"type": "string"},
+      "email": {"type": ["string", "null"]},
+      "email_status": {"enum": ["valid", "catch_all", "unknown", "invalid", "not_found"]},
+      "email_source": {"enum": ["licensed_provider", "csv_import", "founder"], "description": "never 'llm'"},
+      "linkedin_url": {"type": ["string", "null"]},
+      "x_url": {"type": ["string", "null"]},
+      "source_url": {"type": "string"}}},
+    "signals": {"type": "array", "items": {"type": "object", "required": ["type", "date", "url"], "properties": {"type": {"enum": ["hiring", "funding", "launch", "leadership_change", "acquisition", "expansion", "other"]}, "summary": {"type": "string"}, "date": {"type": "string", "format": "date"}, "url": {"type": "string"}}}},
+    "origin": {"enum": ["search_grounded", "csv", "sample_demo", "lighthouse"]}
+  }
+}
