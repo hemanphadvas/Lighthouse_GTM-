@@ -67,6 +67,9 @@ def analyze(post, files):
             raise ValidationError("Cannot read this deck. Choose an unlocked PDF or PPTX up to 25 MB.") from exc
         details = info["deck"]
         images = {img["label"] for img in details["images"]}
+        if images:
+            warnings.append(f"{len(images)} image-only slide(s) sent to Gemini as images: "
+                            + ", ".join(sorted(images)))
         skipped = [str(n) for n in details["image_only_slides"] if f"deck:slide-{n}" not in images]
         if skipped:
             warnings.append("Skipped slides without readable text or images: " + ", ".join(skipped))
