@@ -61,7 +61,7 @@ def is_mock() -> bool:
 
 
 def model_name() -> str:
-    return os.environ.get("GEMINI_MODEL", "gemini-flash-latest")
+    return os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite")
 
 
 def _extract_json(text: str) -> Any:

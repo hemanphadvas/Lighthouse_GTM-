@@ -12,7 +12,7 @@ In **Project → Settings → Environment Variables**, add these for both **Prev
 | `DJANGO_SECRET_KEY` | A randomly generated value that stays the same across deployments |
 | `GEMINI_API_KEY` | A private Google AI Studio key for live generation |
 | `GTM_MOCK` | `0` for live Gemini responses, or `1` for demo mode |
-| `GEMINI_MODEL` | Optional. Defaults to `gemini-flash-latest` |
+| `GEMINI_MODEL` | Optional. Defaults to `gemini-3.5-flash-lite` |
 
 Use the Supabase **Session pooler** endpoint at port **5432**. Percent encode reserved characters in the database password when placing it in the URL. For example, encode `@` as `%40`. Never put the actual password or API key in this file or commit them to GitHub.
 
