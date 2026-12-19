@@ -90,9 +90,11 @@ PROFILE:
         if not isinstance(q, dict) or not q.get("text"):
             continue
         qtype = q.get("type") if q.get("type") in ("single_choice", "multi_choice", "short_text", "number") else "short_text"
-        out.append({"id": q.get("id") or f"Q{i}", "text": str(q["text"]), "type": qtype,
+        out.append({"id": f"Q{i}", "text": str(q["text"]), "type": qtype,
                     "options": [str(o) for o in q.get("options", [])] if qtype.endswith("choice") else [],
                     "fills_field": str(q.get("fills_field", "other")), "why_asked": str(q.get("why_asked", ""))})
+    if not out:
+        raise LLMError("No follow-up questions returned")
     return out
 
 

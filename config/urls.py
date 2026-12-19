@@ -1,6 +1,6 @@
-﻿from django.conf import settings
+from django.conf import settings
 from django.http import FileResponse
-from django.urls import path
+from django.urls import path, include
 from django.contrib.auth.decorators import login_required
 
 from accounts import views
@@ -11,6 +11,7 @@ def index(request):
 
 
 urlpatterns = [
+    path("api/projects/", include("projects.urls")),
     path("login/", index),
     path("signup/", index),
     path("", index),

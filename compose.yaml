@@ -25,6 +25,9 @@ services:
       PGPASSWORD: ${PGPASSWORD:?Run python dev.py}
       DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?Run python dev.py}
       DJANGO_DEBUG: "1"
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-flash-latest}
+      GTM_MOCK: ${GTM_MOCK:-}
     ports:
       - "127.0.0.1:8000:8000"
     healthcheck:

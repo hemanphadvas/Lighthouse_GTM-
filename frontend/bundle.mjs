@@ -20,3 +20,4 @@ await build({
   }]
 });
 await copyFile('style.css', 'dist/style.css');
+await copyFile('mark.svg', 'dist/mark.svg');

@@ -1,4 +1,4 @@
-﻿import os
+import os
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -8,7 +8,7 @@ ALLOWED_HOSTS = os.getenv("DJANGO_HOSTS", "localhost,127.0.0.1").split(",")
 ROOT_URLCONF = "config.urls"
 INSTALLED_APPS = [
     "django.contrib.auth", "django.contrib.contenttypes", "django.contrib.sessions",
-    "django.contrib.staticfiles", "accounts",
+    "django.contrib.staticfiles", "accounts", "projects",
 ]
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",

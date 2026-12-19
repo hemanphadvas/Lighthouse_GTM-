@@ -1,5 +1,12 @@
 *
 !requirements-django.txt
+!projects/
+!projects/**
+!app/
+!app/*.py
+app/static/
+!data/
+!data/sample_leads.csv
 !manage.py
 !config/
 !config/**

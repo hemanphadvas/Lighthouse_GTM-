@@ -16,7 +16,7 @@ from pydantic import BaseModel
 from . import intake as I
 from . import leads as L
 from . import pipeline as P
-from .report import build_final_pdf
+from .report import build_final_pdf, strategy_markdown
 from .llm import LLMError, is_mock, ledger, model_name
 
 ROOT = Path(__file__).resolve().parent
@@ -204,21 +204,6 @@ def report_md(session_id: str):
         raise HTTPException(400, "No strategy yet.")
     return PlainTextResponse(strategy_markdown(s["intake"]["company_name"], s["strategy"]),
                              headers={"Content-Disposition": "attachment; filename=gtm_strategy.md"})
-
-
-def strategy_markdown(name: str, st: dict) -> str:
-    out = [f"# GTM strategy: {name}", "", st.get("summary", ""), "", "## Ideal customer profiles"]
-    for icp in st.get("icps", []):
-        out += [f"### {icp.get('rank')}. {icp.get('name')}", icp.get("why", ""),
-                f"- Urgency: {icp.get('urgency')}  - Reachability: {icp.get('reachability')}  - Budget: {icp.get('budget')}",
-                f"- Triggers: {', '.join(icp.get('triggers', []))}", f"- Sources: {', '.join(icp.get('citations', []))}", ""]
-    out.append("## Personas")
-    out += [f"- **{p.get('title')}**: {p.get('what_they_care_about','')} Pains: {', '.join(p.get('pains', []))}" for p in st.get("personas", [])]
-    out += ["", "## Positioning", st.get("positioning", ""), "", "## Messaging"] + [f"- {m}" for m in st.get("messaging", [])]
-    out += ["", "## Channels"] + [f"{c.get('priority')}. {c.get('channel')}: {c.get('why')}" for c in st.get("channels", [])]
-    out += ["", "## 7-day plan"] + [f"- Day {d.get('day')}: {d.get('task')}" for d in st.get("seven_day_plan", [])]
-    out += ["", "## Assumptions to test"] + [f"- {a}" for a in st.get("assumptions_to_test", [])]
-    return "\n".join(out) + "\n"
 
 
 class CompIn(BaseModel):

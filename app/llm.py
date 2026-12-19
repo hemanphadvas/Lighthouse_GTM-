@@ -54,7 +54,10 @@ ledger = UsageLedger()
 
 
 def is_mock() -> bool:
-    return os.environ.get("GTM_MOCK", "").lower() in {"1", "true", "yes"}
+    mode = os.environ.get("GTM_MOCK", "").lower()
+    if not mode and os.getenv("DJANGO_SETTINGS_MODULE"):
+        return not bool(os.getenv("GEMINI_API_KEY"))
+    return mode in {"1", "true", "yes"}
 
 
 def model_name() -> str:
@@ -128,7 +131,8 @@ def generate_json(stage: str, prompt: str, system: str, grounded: bool = False,
 
     images: list of {"mime", "b64", "label"} sent as inline image parts (multimodal) for image-only slides.
     """
-    last_prompts[stage] = {"prompt": prompt, "images": [im.get("label", "") for im in images or []]}
+    if not os.getenv("DJANGO_SETTINGS_MODULE"):
+        last_prompts[stage] = {"prompt": prompt, "images": [im.get("label", "") for im in images or []]}
     if is_mock():
         from . import mock
         return mock.respond(stage, prompt), {}
