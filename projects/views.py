@@ -42,8 +42,10 @@ def endpoint(method):
             except json.JSONDecodeError:
                 return fail("Invalid JSON.")
             except llm.LLMError as exc:
+                log.warning("Generation failed for user %s: %s", request.user.pk, str(exc)[:300])
+                if isinstance(exc, llm.LLMUserError):
+                    return fail(str(exc), 502)
                 reason = str(exc).split(":")[0]
-                log.warning("Generation failed for user %s", request.user.pk)
                 if re.fullmatch(r"Gemini returned HTTP [0-9]{3}", reason):
                     return fail(f"{reason}. Check the model, key and quota.", 502)
                 return fail("Gemini could not complete this step. Retry or check your model settings.", 502)

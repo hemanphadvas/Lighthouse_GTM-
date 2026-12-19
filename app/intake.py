@@ -15,7 +15,7 @@ from urllib.robotparser import RobotFileParser
 import httpx
 
 USER_AGENT = "LighthouseGTM-MVP/0.1 (+site analysis for the site owner)"
-MAX_PAGES = 10
+MAX_PAGES = 3  # Keep analysis fast on serverless hosts.
 MAX_CHARS_PER_PAGE = 6000
 MAX_DECK_BYTES = 25 * 1024 * 1024
 PRIORITY_HINTS = ("pricing", "about", "product", "customers", "solutions", "features", "platform", "careers", "blog")
@@ -106,7 +106,7 @@ def crawl_site(url: str, max_pages: int = MAX_PAGES) -> dict:
     robots_url = f"{base.scheme}://{base.netloc}/robots.txt"
     pages: list[dict] = []
     skipped: list[dict] = []
-    with httpx.Client(headers={"User-Agent": USER_AGENT}, follow_redirects=False, timeout=6, trust_env=False) as client:
+    with httpx.Client(headers={"User-Agent": USER_AGENT}, follow_redirects=False, timeout=4, trust_env=False) as client:
         try:
             rr = _public_get(client, robots_url, domain)
             robots.parse(rr.text.splitlines() if rr.status_code == 200 else [])
