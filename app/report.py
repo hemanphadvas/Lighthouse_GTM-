@@ -29,7 +29,7 @@ def _bullets(items, style=BODY):
 
 
 def _table(rows, widths):
-    t = Table([[_p(c, CELL) for c in r] for r in rows], colWidths=widths, repeatRows=1)
+    t = Table([[_p(c, CELL) for c in r] for r in rows], colWidths=widths, repeatRows=1, splitInRow=1)
     t.setStyle(TableStyle([
         ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
         ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#f2f2f2")),
@@ -72,7 +72,7 @@ def build_final_pdf(session: dict, mock: bool = False) -> bytes:
             ["Goal", intake.get("goal") or "(none)"],
             ["Target preferences", intake.get("target_preferences") or "(none)"],
             ["Known competitors", intake.get("competitors") or "(none)"],
-            ["Pitch text", (intake.get("pitch_text") or "(none)")[:1500]]]
+            ["Pitch text", (intake.get("pitch_text") or "(none)")]]
     sender = session.get("sender")
     if sender:
         rows.append(["Sender", f"{sender.get('name')} <{sender.get('email')}>, {sender.get('title', '')}; {sender.get('postal_address')}"])
@@ -174,3 +174,18 @@ def build_final_pdf(session: dict, mock: bool = False) -> bytes:
     SimpleDocTemplate(buf, pagesize=A4, leftMargin=18 * mm, rightMargin=18 * mm, topMargin=16 * mm, bottomMargin=18 * mm,
                       title=f"GTM report: {intake.get('company_name', '')}").build(story, onFirstPage=_footer, onLaterPages=_footer)
     return buf.getvalue()
+
+
+def strategy_markdown(name: str, st: dict) -> str:
+    out = [f"# GTM strategy: {name}", "", st.get("summary", ""), "", "## Ideal customer profiles"]
+    for icp in st.get("icps", []):
+        out += [f"### {icp.get('rank')}. {icp.get('name')}", icp.get("why", ""),
+                f"- Urgency: {icp.get('urgency')}  - Reachability: {icp.get('reachability')}  - Budget: {icp.get('budget')}",
+                f"- Triggers: {', '.join(icp.get('triggers', []))}", f"- Sources: {', '.join(icp.get('citations', []))}", ""]
+    out.append("## Personas")
+    out += [f"- **{p.get('title')}**: {p.get('what_they_care_about','')} Pains: {', '.join(p.get('pains', []))}" for p in st.get("personas", [])]
+    out += ["", "## Positioning", st.get("positioning", ""), "", "## Messaging"] + [f"- {m}" for m in st.get("messaging", [])]
+    out += ["", "## Channels"] + [f"{c.get('priority')}. {c.get('channel')}: {c.get('why')}" for c in st.get("channels", [])]
+    out += ["", "## 7-day plan"] + [f"- Day {d.get('day')}: {d.get('task')}" for d in st.get("seven_day_plan", [])]
+    out += ["", "## Assumptions to test"] + [f"- {a}" for a in st.get("assumptions_to_test", [])]
+    return "\n".join(out) + "\n"

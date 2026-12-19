@@ -1,0 +1,39 @@
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: copilot
+      POSTGRES_PASSWORD: ${PGPASSWORD:?Run python dev.py}
+      POSTGRES_DB: copilot
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U copilot -d copilot"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+  web:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PGHOST: db
+      PGPORT: "5432"
+      PGDATABASE: copilot
+      PGUSER: copilot
+      PGPASSWORD: ${PGPASSWORD:?Run python dev.py}
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?Run python dev.py}
+      DJANGO_DEBUG: "1"
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-flash-latest}
+      GTM_MOCK: ${GTM_MOCK:-}
+    ports:
+      - "127.0.0.1:8000:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/', timeout=3).close()"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+volumes:
+  pgdata:

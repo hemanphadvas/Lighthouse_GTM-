@@ -1,0 +1,292 @@
+<header>
+  <div class="wrap bar">
+    <div class="brand">
+      <img src="/static/mark.svg" alt="" width="38" height="38">Lighthouse GTM
+    </div>
+    <div class="account">
+      <span class="avatar" [title]="email()">{{email()[0].toUpperCase()}}</span>
+      <span class="mail">{{email()}}</span>
+      <button class="plain" [disabled]="busy() || !!pending()" (click)="logout.emit()">Sign out</button>
+    </div>
+  </div>
+</header>
+<main class="wrap">
+  <div class="bar toolbar">
+    <select class="switch" aria-label="Saved projects"  [disabled]="!!pending()"
+       (change)="selectProject($any($event.target).value);$any($event.target).value=project?.id||''">
+      <option value="">New project</option>
+      @for (p of projects; track p.id) {
+        <option [value]="p.id" [selected]="p.id===project?.id">{{p.name}} · {{date(p.updated)}}{{p.demo?' · Demo':''}}</option>
+      }
+    </select>
+    <button class="outline" (click)="selectProject('')" [disabled]="!!pending()">＋ New project</button>
+  </div>
+  <nav aria-label="GTM workflow">
+    @for (name of tabs; track name; let i=$index) {
+      <button [class.active]="tab===i" [attr.aria-current]="tab===i?'step':null"
+        [disabled]="!!pending() || (i>0 && !project) || (i>3 && !s?.strategy)" (click)="go(i)">
+        <span>{{i+1}}</span>{{name}}
+      </button>
+    }
+  </nav>
+  @if (pending() || issue() || error() || notice()) {
+    <div class="toast" role="status" [class.problem]="issue()||error()">
+      @if (pending()) { <i></i> } {{pending()||issue()||error()||notice()}}
+      @if (!pending()) { <button class="plain" aria-label="Dismiss" (click)="notice.set('');issue.set('')">×</button> }
+    </div>
+  }
+  <div class="intro">
+    <div>
+      <small>STEP 0{{tab+1}} / 07</small>
+      <h1>{{titles[tab]}}</h1>
+    </div>
+    <div class="mode" [class.demo]="mode">
+      {{mode?'Demo mode · Sample AI outputs':model}}
+    </div>
+  </div>
+  @if ((changed || s?.stale) && tab>=4) {
+    <p class="warn">You're viewing the saved strategy. <button class="link" (click)="go(3)">Regenerate with your changes</button></p>
+  }
+  <fieldset [disabled]="!!pending()">
+  @if (tab===0) {
+    <div class="layout">
+      <div>
+        <section>
+          <h2>Company</h2>
+          <p>{{project?'These are your original inputs. Start a new project to analyze different sources.':'Share a website, a short pitch or a deck. You can combine all three.'}}</p>
+          <fieldset [disabled]="!!project">
+            <div class="pair">
+              <label>Company name *<input [value]="inputs['company_name']||''" (input)="inputs['company_name']=$any($event.target).value" placeholder="FleetPilot" maxlength="180"></label>
+              <label>Website URL<input [value]="inputs['website_url']||''" (input)="inputs['website_url']=$any($event.target).value" placeholder="https://yourcompany.com"></label>
+            </div>
+            <label>Pitch<textarea rows="4" maxlength="6000" placeholder="What do you sell, who is it for, and what problem does it solve?" [value]="inputs['pitch_text']||''" (input)="inputs['pitch_text']=$any($event.target).value"></textarea></label>
+            @if (!project) {
+              <label>Pitch deck <span class="hint">PDF or PPTX · 25 MB max</span>
+                <input type="file" accept=".pdf,.pptx" (change)="deck=$any($event.target).files[0]">
+              </label>
+            } @else if (s?.intake?.deck; as file) {<p>{{file.filename}} · {{file.slides.length}} slides</p>}
+          </fieldset>
+        </section>
+        <section>
+          <h2>Goal and targets</h2>
+          <fieldset [disabled]="!!project">
+            <label>Goal<input placeholder="Book 20 meetings in 30 days" [value]="inputs['goal']||''" (input)="inputs['goal']=$any($event.target).value"></label>
+            <label>Target preferences<input placeholder="US trucking fleets with 50–500 trucks, VP of operations" [value]="inputs['target_preferences']||''" (input)="inputs['target_preferences']=$any($event.target).value"></label>
+            <label>Known competitors <span class="hint">Separate with commas</span><input placeholder="Rival Dispatch, RouteBase" [value]="inputs['competitors']||''" (input)="inputs['competitors']=$any($event.target).value"></label>
+          </fieldset>
+        </section>
+        <details class="box">
+          <summary>Sender and lead details <span>Optional until step 6</span></summary>
+          <ng-container [ngTemplateOutlet]="setupFields"/>
+        </details>
+        <div class="actions">
+          @if (project) {<button (click)="go(1)">Review analysis →</button>}
+          @else {<button (click)="analyze()">Analyze company →</button>}
+        </div>
+      </div>
+      <aside>
+        <div class="illustration">
+          <svg viewBox="0 0 320 158" aria-hidden="true">
+            <defs><linearGradient id="beam"><stop stop-color="#d8ff9a" stop-opacity="0"/><stop offset="1" stop-color="#d8ff9a" stop-opacity=".8"/></linearGradient></defs>
+            <circle cx="225" cy="95" r="74" fill="#266359"/>
+            <circle cx="225" cy="95" r="94" fill="none" stroke="#347066"/>
+            <circle cx="225" cy="95" r="118" fill="none" stroke="#347066"/>
+            <path d="M0 13 213 58v8L0 100Z" fill="url(#beam)"/>
+            <path d="M0 119Q65 105 126 120T320 115V158H0" fill="#5f9e8c"/>
+            <path d="M0 127Q84 117 150 132T320 127V158H0" fill="#388074"/>
+            <path d="M205 129 216 70H234L245 129" fill="#f6f1d7"/>
+            <path d="M214 82H236L238 93H212ZM209 106H241L243 117H207Z" fill="#ed905d"/>
+            <path d="M213 57H237V71H213Z" fill="#dbff9e"/>
+            <path d="M225 38V48M209 57H241L225 46 209 57M208 71H242M218 58V71M232 58V71" stroke="#092f2b" stroke-width="3" fill="#092f2b"/>
+            <path d="M60 158 156 141 178 129 223 121 270 128 320 113V158" fill="#092f2b"/>
+            <path d="M62 44q6-3 11 2 4-7 10-6M105 29q5-3 9 2 4-6 9-5" fill="none" stroke="#daefe5" stroke-width="2"/>
+          </svg>
+          <h2>Your GTM plan</h2>
+          <p>Review your customer profile, refine the strategy and prepare outreach for approval.</p>
+        </div>
+        <section class="guide">
+          <h3>What you'll get</h3>
+          <ul><li>Ranked customer profiles</li><li>A seven-day action plan</li><li>Scored leads and email drafts</li><li>A downloadable PDF report</li></ul>
+          <p>{{mode?'Demo mode uses fictional model responses. Website URLs are still fetched.':'Relevant company, deck and lead details go to Gemini for analysis.'}} Nothing is emailed.</p>
+        </section>
+      </aside>
+    </div>
+  }
+  @if (s; as state) {
+    @if (tab===1) {
+      <section>
+        <h2>Company analysis</h2>
+        <p>Edit any incorrect values before you generate your strategy.</p>
+        <details class="sources"><summary>{{state.intake.site.pages.length}} web pages read · {{state.intake.deck?.slides?.length || 0}} slides · {{state.intake.deck?.images?.length || 0}} slide images</summary>
+          @for (page of state.intake.site.pages; track $index) {<p>{{page.url}}</p>}
+          @for (skip of state.intake.site.skipped; track $index) {<p>{{skip.url}} · {{skip.reason}}</p>}
+        </details>
+        @for (warning of state.warnings; track warning) {<p class="warn">{{warning}}</p>}
+        @if ($any(state.profile)['competitors_mentioned']?.length) {
+          <p>Competitors mentioned · {{$any(state.profile)['competitors_mentioned'].join(', ')}}</p>
+        }
+        <div class="analysis head"><b>Field</b><b>Value</b><b>Confidence</b><b>Evidence</b></div>
+        @for (key of fields; track key) {
+          @let field = state.profile[key];
+          <div class="analysis">
+            <strong>{{label(key)}}</strong>
+            <input [attr.aria-label]="label(key)" [value]="edits[key]??field.value" (input)="edits[key]=$any($event.target).value;changed=true">
+            <span class="tag" [class.low]="field.confidence<0.7">{{(field.confidence*100).toFixed(0)}}%</span>
+            <span class="hint">{{field.evidence || 'Inferred'}}</span>
+          </div>
+        }
+      </section>
+    }
+    @if (tab===2 || tab===3) {
+      <section>
+        <p>{{tab===2?'These questions clarify assumptions before you plan outreach.':'Your answers override inferred details. Leave a question blank if you are unsure.'}}</p>
+        @for (q of state.questions; track q.id) {
+          <div class="question"><strong>{{q.id}}. {{q.text}}</strong>
+          @if (tab===2) {<p>{{label(q.fills_field)}} · {{q.why_asked}}</p>}
+          @else if (q.type==='multi_choice' && q.options.length) {
+            @for (option of q.options; track $index) {
+              <label class="check"><input type="checkbox" [checked]="answers[q.id]?.includes(option)" (change)="toggle(q.id,option,$any($event.target).checked)">{{option}}</label>
+            }
+          } @else if (q.type==='single_choice' && q.options.length) {
+            <select [attr.aria-label]="q.text" (change)="answers[q.id]=$any($event.target).value;changed=true">
+              <option value="">Choose an answer</option>
+              @for (option of q.options; track $index) {<option [selected]="answers[q.id]===option" [value]="option">{{option}}</option>}
+            </select>
+          } @else {
+            <input [type]="q.type==='number'?'number':'text'" [attr.aria-label]="q.text" [value]="answers[q.id]??''" (input)="answers[q.id]=$any($event.target).value;changed=true">
+          }</div>
+        }
+      </section>
+    }
+    @if (tab>=1 && tab<=3) {
+      <div class="actions"><button class="outline" (click)="go(tab-1)">← Back</button>
+      @if (tab!==2) {<button class="outline" [disabled]="!changed" (click)="save('inputs')">Save progress</button>}
+      @if (tab===3) {<button (click)="save('strategy')">{{state.strategy?'Regenerate':'Generate'}} GTM strategy →</button>}
+      @else {<button (click)="go(tab+1)">Next: {{tab===1?'questions':'write answers'}} →</button>}</div>
+    }
+    @if (state.strategy; as strategy) {
+      @if (tab===4) {
+        <section class="summary"><small>SUMMARY</small><h2>{{strategy.summary}}</h2>
+          <button class="outline" (click)="download('strategy.md')">Download strategy ↓</button></section>
+        <section><h2>Ideal customer profiles</h2>
+          @for (icp of strategy.icps; track $index) {
+            <div class="question"><h3>{{icp.rank}}. {{icp.name}}</h3><p>{{icp.why}}</p>
+              <div class="chips"><span>Urgency · {{icp.urgency}}</span><span>Reach · {{icp.reachability}}</span><span>Budget · {{icp.budget}}</span></div>
+              <p>Triggers · {{icp.triggers?.join(', ')}}</p><span class="hint">Sources · {{icp.citations?.join(', ')}}</span>
+            </div>
+          }
+        </section>
+        <div class="pair">
+          <section><h2>Buyer personas</h2>
+            @for (person of strategy.personas; track $index) {
+              <h3>{{person.title}}</h3><p>{{person.what_they_care_about}}</p><p>Pain points · {{person.pains?.join(', ')}}</p>
+            }
+          </section>
+          <section><h2>Positioning</h2><p>{{strategy.positioning}}</p><h3>Messaging</h3>
+            <ul>@for (line of strategy.messaging; track $index) {<li>{{line}}</li>}</ul>
+          </section>
+        </div>
+        <section><h2>Channels</h2>
+          @for (channel of strategy.channels; track $index) {<p><strong>{{channel.channel}}</strong> · {{channel.why}}</p>}
+          <h3>Seven-day plan</h3>
+          @for (day of strategy.seven_day_plan; track $index) {<div class="day"><b>Day {{day.day}}</b>{{day.task}}</div>}
+          <h3>Assumptions to test</h3><ul>@for (line of strategy.assumptions_to_test; track $index) {<li>{{line}}</li>}</ul>
+        </section>
+        <section><div class="bar"><h2>Competitor intelligence</h2>
+          <button class="outline" (click)="save('competitors')">{{state.competitors?'Refresh report':'Run competitor report'}}</button></div>
+          @if (state.competitors) {
+            @for (c of state.competitors; track $index) {
+              <div class="question"><h3>{{c.competitor.name}} <span class="tag">{{c.overlap_score}}% overlap</span></h3>
+                <p>{{c.why_competitor}}</p>
+                @for (signal of c.signals; track $index) {<p>{{signal.date}} · {{signal.summary}} {{signal.implication}} <a [href]="signal.url" target="_blank" rel="noopener noreferrer">Source ↗</a></p>}
+                @if (c.signals_dropped) {<p>{{c.signals_dropped}} signals excluded for missing dates or sources.</p>}
+                <b>Counter-move</b> {{c.counter_move}}
+              </div>
+            } @empty {<p>No competitors returned.</p>}
+          }
+        </section>
+        <div class="actions"><button class="outline" (click)="go(6)">Skip to report</button><button (click)="go(5)">Leads & drafts →</button></div>
+      }
+      @if (tab===5) {
+        <details class="box" [open]="!state.drafts">
+          <summary>Sender and lead details</summary>
+          <ng-container [ngTemplateOutlet]="setupFields"/>
+          <button class="generate" (click)="save('leads')">Score leads and draft emails →</button>
+        </details>
+        @if (state.drafts && state.leads) {
+          @if (state.dropped?.length) {<details class="box"><summary>{{state.dropped?.length}} excluded contacts</summary>
+            @for (row of state.dropped; track $index) {<p>{{row.lead}} · {{row.reason}}</p>}</details>}
+          <div class="bar"><h2>{{state.leads.length}} leads · {{approved}} approved</h2>
+            <button class="outline" [disabled]="!approved || dirty" (click)="download('approved.json')">Export approved JSON ↓</button></div>
+          <div class="drafts">
+            <div class="contacts">
+              @for (item of state.leads; track $index; let i=$index) {
+                <button [class.picked]="lead===i" (click)="chooseLead(i)">
+                  <span><b>{{item.contact.name || item.company.name}}</b><br>{{state.drafts[i].status==='approved'?'Approved':item.company.name}}</span>
+                  <strong>{{item.score.total}}</strong>
+                </button>
+              }
+            </div>
+            @let person=state.leads[lead];
+            @let sequence=state.drafts[lead];
+            <section>
+              <small>{{person.origin==='csv'?'CSV IMPORT':'SAMPLE LEAD'}} · {{person.contact.email_status.toUpperCase()}}</small>
+              <h2>{{person.contact.name || 'Unnamed contact'}} · {{person.company.name}}</h2>
+              <p>{{person.contact.title}} · {{sequence.to || 'No email address'}}</p>
+              <details class="sources"><summary>Lead score · {{person.score.total}}/100</summary>
+                @for (key of weights; track key) {<p>{{label(key)}} · {{person.score.parts[key].points}} pts · {{person.score.parts[key].evidence}}</p>}
+                @for (note of person.score.notes; track $index) {<p>{{note}}</p>}
+              </details>
+              @for (msg of messages; track msg.day) {
+                <div class="question">
+                  <label>Day {{msg.day}} · Subject<input [value]="msg.subject" (input)="msg.subject=$any($event.target).value;dirty=true"></label>
+                  <label>Message<textarea rows="6" [value]="msg.body" (input)="msg.body=$any($event.target).value;dirty=true"></textarea></label>
+                </div>
+              }
+              <p class="hint">This footer is added to each message.</p>
+              <div class="foot">{{state.footer?.trim()}}</div>
+              @if (!sequence.sendable) {<p class="warn">Approval blocked. This address isn't marked valid.</p>}
+              <div class="actions">
+                <button class="outline" (click)="save('save')">{{sequence.status==='approved'?'Revoke approval & save':'Save draft'}}</button>
+                <button [disabled]="!sequence.sendable || (sequence.status==='approved' && !dirty)" (click)="save('approve')">{{sequence.status==='approved' && !dirty?'Approved ✓':'Approve sequence'}}</button>
+              </div>
+              <p>Approval only allows export. No messages are sent.</p>
+            </section>
+          </div>
+        }
+        <div class="actions"><button class="outline" (click)="go(4)">← Strategy</button><button (click)="go(6)">Final report →</button></div>
+      }
+      @if (tab===6) {
+        <section class="report">
+          <small>LIGHTHOUSE GTM · {{mode?'DEMO PDF':'PDF'}}</small>
+          <h2>{{project?.name}}</h2><p>Download your project as one report, including the approval status of each saved sequence.</p>
+          <div class="day"><b>01</b>Company inputs and sources</div>
+          <div class="day"><b>02</b>Analysis, questions and answers</div>
+          <div class="day"><b>03</b>Strategy and seven-day plan</div>
+          @if (state.competitors) {<div class="day"><b>04</b>Competitor report</div>}
+          @if (state.leads) {<div class="day"><b>{{state.competitors?'05':'04'}}</b>{{state.leads.length}} scored leads · {{approved}} approved {{approved===1?'sequence':'sequences'}}</div>}
+          <div class="actions"><button class="outline" (click)="go(5)">← Drafts</button><button (click)="download('report.pdf')">Download final PDF ↓</button></div>
+        </section>
+      }
+    }
+  }
+  </fieldset>
+</main>
+<ng-template #setupFields>
+  <h3>Sender details</h3>
+  <div class="pair">
+    <label>Sender name *<input [value]="sender['name']||''" (input)="sender['name']=$any($event.target).value"></label>
+    <label>Job title<input [value]="sender['title']||''" (input)="sender['title']=$any($event.target).value"></label>
+    <label>Sender email *<input type="email" [value]="sender['email']||''" (input)="sender['email']=$any($event.target).value"></label>
+    <label>Postal address *<input [value]="sender['postal_address']||''" (input)="sender['postal_address']=$any($event.target).value"></label>
+  </div>
+  <h3>Leads</h3>
+  <label>Upload contacts <span class="hint">CSV · up to 50 contacts</span>
+    <input type="file" accept=".csv" (change)="csv=$any($event.target).files[0]">
+  </label>
+  @if (csv) {<p>Selected: {{csv.name}}</p>}
+  @else if (s?.setup?.csv) {<label class="check"><input type="checkbox" [checked]="keepCsv" (change)="keepCsv=$any($event.target).checked">Reuse {{s?.setup?.csv}}</label>}
+  <p class="hint">Include company_name, company_domain, contact_name, contact_title, email and email_status. Only addresses marked valid can be approved. Optional columns include signal_type, signal_summary, signal_date and signal_url.</p>
+  <label class="check"><input type="checkbox" [checked]="sample" (change)="sample=$any($event.target).checked">Use fictional sample leads</label>
+  <label>Do-not-contact list<textarea rows="2" placeholder="Emails or domains, separated by commas or new lines" [value]="suppression" (input)="suppression=$any($event.target).value"></textarea></label>
+</ng-template>

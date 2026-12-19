@@ -6,3 +6,9 @@ __pycache__/
 .venv/
 var/
 .pytest_cache/
+.local/
+.npm/
+node_modules/
+dist/
+build/
+*.sqlite3*

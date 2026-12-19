@@ -3,6 +3,9 @@ from __future__ import annotations
 
 import base64
 import io
+import ipaddress
+import socket
+import time
 import re
 from html.parser import HTMLParser
 from urllib.parse import urljoin, urlparse
@@ -64,6 +67,35 @@ def registrable(host: str) -> str:
     return host[4:] if host.startswith("www.") else host
 
 
+def _public_get(client, url, domain):
+    """Pin each connection to a validated public address, including redirects."""
+    for _ in range(5):
+        target = httpx.URL(url)
+        host = target.raw_host.decode("ascii")
+        if (target.scheme not in ("http", "https") or target.userinfo or target.port is not None
+                or registrable(host) != domain or ":" in host):
+            raise ValueError("Unsupported website address")
+        addresses = socket.getaddrinfo(host, None, type=socket.SOCK_STREAM)
+        public = [ipaddress.ip_address(row[4][0]) for row in addresses]
+        if not public or any(not ip.is_global or ip.is_multicast for ip in public):
+            raise ValueError("Public sites only")
+        ip = min(public, key=lambda addr: addr.version)
+        with client.stream("GET", target.copy_with(host=str(ip)), headers={"Host": host},
+                           extensions={"sni_hostname": host}) as response:
+            if response.is_redirect and response.headers.get("location"):
+                url = urljoin(str(target), response.headers["location"])
+                continue
+            content = bytearray()
+            for block in response.iter_bytes(65536):
+                if len(content) + len(block) > 3_000_000:
+                    raise ValueError("Page too large")
+                content.extend(block)
+            return httpx.Response(response.status_code, content=bytes(content),
+                                  headers={"Content-Type": response.headers.get("content-type", "")},
+                                  request=httpx.Request("GET", target))
+    raise ValueError("Too many redirects")
+
+
 def crawl_site(url: str, max_pages: int = MAX_PAGES) -> dict:
     """Fetch home page + up to max_pages-1 same-domain pages. Returns pages read and skipped (FR-A3)."""
     start = normalize_url(url)
@@ -73,15 +105,16 @@ def crawl_site(url: str, max_pages: int = MAX_PAGES) -> dict:
     robots_url = f"{base.scheme}://{base.netloc}/robots.txt"
     pages: list[dict] = []
     skipped: list[dict] = []
-    with httpx.Client(headers={"User-Agent": USER_AGENT}, follow_redirects=True, timeout=15) as client:
+    with httpx.Client(headers={"User-Agent": USER_AGENT}, follow_redirects=False, timeout=6, trust_env=False) as client:
         try:
-            rr = client.get(robots_url)
+            rr = _public_get(client, robots_url, domain)
             robots.parse(rr.text.splitlines() if rr.status_code == 200 else [])
         except httpx.HTTPError:
             robots.parse([])
         queue = [start]
         seen: set[str] = set()
-        while queue and len(pages) < max_pages:
+        deadline = time.monotonic() + 35
+        while queue and len(pages) < max_pages and len(seen) < 25 and time.monotonic() < deadline:
             u = queue.pop(0)
             key = u.split("#")[0].rstrip("/")
             if key in seen:
@@ -91,8 +124,8 @@ def crawl_site(url: str, max_pages: int = MAX_PAGES) -> dict:
                 skipped.append({"url": u, "reason": "disallowed by robots.txt"})
                 continue
             try:
-                r = client.get(u)
-            except httpx.HTTPError as e:
+                r = _public_get(client, u, domain)
+            except (httpx.HTTPError, ValueError, OSError) as e:
                 skipped.append({"url": u, "reason": f"fetch failed: {type(e).__name__}"})
                 continue
             if r.status_code != 200:
@@ -114,7 +147,7 @@ def crawl_site(url: str, max_pages: int = MAX_PAGES) -> dict:
                         links.append(full)
             # prioritise pricing/about/product pages
             links.sort(key=lambda l: 0 if any(h in l.lower() for h in PRIORITY_HINTS) else 1)
-            queue.extend(l for l in links if l.rstrip("/") not in seen)
+            queue.extend(l for l in links[:100] if l.rstrip("/") not in seen)
     return {"domain": domain, "pages": pages, "skipped": skipped}
 
 
