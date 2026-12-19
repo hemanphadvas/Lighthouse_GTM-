@@ -4,6 +4,8 @@ Lighthouse GTM helps founders turn product information into a customer profile, 
 
 Screenshots: [docs/screenshots/](docs/screenshots/README.md). Spec: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/FUNCTIONAL_REQUIREMENTS.md](docs/FUNCTIONAL_REQUIREMENTS.md), [schemas/](schemas/).
 
+Private customer admin overview: `/admin/`. Set `ADMIN_DASHBOARD_PASSWORD` in the deployment environment to enable password-protected access.
+
 ## Run the integrated app
 
 For hosting, see [Railway deployment](RAILWAY.md). The same image serves Angular and Django. PostgreSQL runs as a separate service.

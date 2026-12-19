@@ -1,0 +1,90 @@
+<div class="admin-shell">
+  @if (checking()) {
+    <div class="center-message">Checking admin session…</div>
+  } @else if (!authenticated()) {
+    <main class="login-card">
+      <a class="brand" href="/login/"><img src="/static/mark.svg" alt="" width="36" height="36"> Lighthouse GTM</a>
+      <p class="eyebrow">PRIVATE ADMIN AREA</p>
+      <h1>Customer overview</h1>
+      <p class="muted">Sign in to view registered accounts and their workspace activity.</p>
+      <form (submit)="signIn($event)">
+        <label for="admin-password">Admin password</label>
+        <input id="admin-password" name="password" type="password" autocomplete="current-password"
+          required [value]="password()" (input)="password.set($any($event.target).value)">
+        @if (error()) { <p class="error" role="alert">{{error()}}</p> }
+        <button [disabled]="busy()">{{busy() ? 'Signing in…' : 'Sign in as admin'}}</button>
+      </form>
+      <a class="back-link" href="/login/">← Back to customer sign in</a>
+    </main>
+  } @else {
+    <header class="topbar">
+      <a class="brand" href="/admin/"><img src="/static/mark.svg" alt="" width="34" height="34"> Lighthouse GTM <span>ADMIN</span></a>
+      <div class="top-actions">
+        <button class="secondary" [disabled]="busy()" (click)="loadSummary()">Refresh</button>
+        <button class="secondary" [disabled]="busy()" (click)="signOut()">Sign out</button>
+      </div>
+    </header>
+    <main class="content">
+      <div class="page-heading">
+        <div><p class="eyebrow">CUSTOMER PROOF</p><h1>Registered users</h1>
+          <p class="muted">Real Lighthouse GTM accounts and the projects they created.</p></div>
+        @if (summary()) { <span class="updated">Updated {{date(summary()!.generated_at)}}</span> }
+      </div>
+      @if (error()) { <div class="error-banner" role="alert">{{error()}}</div> }
+      @if (summary(); as data) {
+        <section class="metrics" aria-label="Customer metrics">
+          <article class="metric"><span>Registered accounts</span><strong>{{data.totals.users}}</strong></article>
+          <article class="metric"><span>Logged in at least once</span><strong>{{data.totals.logged_in}}</strong></article>
+          <article class="metric"><span>Active in last 7 days</span><strong>{{data.totals.active_last_7_days}}</strong></article>
+          <article class="metric"><span>Projects created</span><strong>{{data.totals.projects}}</strong></article>
+        </section>
+        <section class="panel">
+          <div class="section-heading"><div><h2>Accounts</h2><p>Signup and most recent login details.</p></div><span>{{data.totals.users}} users</span></div>
+          @if (data.users_truncated) { <p class="notice">Showing the 250 most recently registered accounts.</p> }
+          <div class="table-scroll">
+            <table>
+              <thead><tr><th>Customer</th><th>Joined</th><th>Last login</th><th>Projects</th></tr></thead>
+              <tbody>
+                @for (user of data.users; track user.email) {
+                  <tr>
+                    <td><strong>{{user.email}}</strong><small>{{user.active ? 'Account active' : 'Account inactive'}}</small></td>
+                    <td>{{date(user.joined)}}</td>
+                    <td>{{date(user.last_login)}}</td>
+                    <td>
+                      @if (user.projects.length) {
+                        <div class="projects-list">
+                          @for (project of user.projects; track project.id) {
+                            <div class="project-row"><strong>{{project.name}}</strong>
+                              <small>{{project.demo ? 'Demo' : 'Live'}} · updated {{date(project.updated)}}</small></div>
+                          }
+                        </div>
+                      } @else { <span class="muted">No projects yet</span> }
+                    </td>
+                  </tr>
+                } @empty {
+                  <tr><td colspan="4" class="empty">No customer accounts yet.</td></tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </section>
+        <section class="panel activity-panel">
+          <div class="section-heading"><div><h2>Recent workspace activity</h2><p>Latest saved project actions.</p></div><span>Last {{data.recent_activity.length}} events</span></div>
+          <div class="table-scroll">
+            <table>
+              <thead><tr><th>Customer</th><th>Project</th><th>Action</th><th>When</th></tr></thead>
+              <tbody>
+                @for (item of data.recent_activity; track $index) {
+                  <tr><td>{{item.email}}</td><td>{{item.project}}</td><td><span class="action-pill">{{item.action}}</span></td><td>{{date(item.created)}}</td></tr>
+                } @empty { <tr><td colspan="4" class="empty">No workspace activity recorded yet.</td></tr> }
+              </tbody>
+            </table>
+          </div>
+        </section>
+      } @else if (busy()) {
+        <div class="center-message">Loading customer data…</div>
+      }
+      <footer>Customer data is private to this admin view. Do not share this screen publicly.</footer>
+    </main>
+  }
+</div>
