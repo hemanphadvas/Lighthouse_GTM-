@@ -21,6 +21,10 @@ class LLMError(RuntimeError):
     pass
 
 
+class LLMUserError(LLMError):
+    """An LLMError whose message is safe and useful to show to the user."""
+
+
 class UsageLedger:
     """FR-J1: in-memory usage ledger (tokens and calls per stage)."""
 
@@ -60,6 +64,9 @@ def is_mock() -> bool:
     return mode in {"1", "true", "yes"}
 
 
+TIMEOUT = float(os.environ.get("GEMINI_TIMEOUT", "60"))
+
+
 def model_name() -> str:
     return os.environ.get("GEMINI_MODEL", "gemini-flash-latest")
 
@@ -88,7 +95,7 @@ def _call(stage: str, prompt: str, system: str, json_mode: bool, grounded: bool,
         "systemInstruction": {"parts": [{"text": system}]},
         "contents": [{"role": "user", "parts": [{"text": prompt}] + [
             {"inline_data": {"mime_type": im["mime"], "data": im["b64"]}} for im in (images or [])]}],
-        "generationConfig": {"temperature": 0.4},
+        "generationConfig": {"temperature": 0.4, "thinkingConfig": {"thinkingLevel": "low"}},
     }
     if grounded:
         # Google Search grounding; JSON mime type is not combined with tools, so JSON is parsed from text.
@@ -97,19 +104,35 @@ def _call(stage: str, prompt: str, system: str, json_mode: bool, grounded: bool,
         body["generationConfig"]["responseMimeType"] = "application/json"
     model = model_name()
     t0 = time.monotonic()
-    try:
-        r = httpx.post(
+
+    def post():
+        return httpx.post(
             f"{API_BASE}/models/{model}:generateContent",
             headers={"x-goog-api-key": key, "content-type": "application/json"},
             json=body,
-            timeout=120,
+            timeout=httpx.Timeout(TIMEOUT, connect=10),
         )
+    try:
+        r = post()
+        if r.status_code == 400 and "thinking" in r.text.lower():
+            # Older models reject thinkingLevel; retry with their default.
+            body["generationConfig"].pop("thinkingConfig", None)
+            r = post()
+    except httpx.TimeoutException as e:
+        ledger.add(stage, model, {}, int((time.monotonic() - t0) * 1000), False)
+        raise LLMUserError(f"Gemini did not answer within {TIMEOUT:.0f} seconds. Try again.") from e
     except httpx.HTTPError as e:
         ledger.add(stage, model, {}, int((time.monotonic() - t0) * 1000), False)
         raise LLMError(f"Gemini request failed: {e}") from e
     latency = int((time.monotonic() - t0) * 1000)
     if r.status_code != 200:
         ledger.add(stage, model, {}, latency, False)
+        if r.status_code == 429:
+            raise LLMUserError("Gemini rate limit or quota reached (HTTP 429). Wait a minute or use a paid API key.")
+        if r.status_code == 404:
+            raise LLMUserError(f"Gemini model '{model}' not found (HTTP 404). Fix GEMINI_MODEL.")
+        if r.status_code in (401, 403):
+            raise LLMUserError(f"Gemini rejected the API key (HTTP {r.status_code}). Check GEMINI_API_KEY.")
         raise LLMError(f"Gemini returned HTTP {r.status_code}: {r.text[:400]}")
     data = r.json()
     ledger.add(stage, model, data.get("usageMetadata", {}), latency, True)

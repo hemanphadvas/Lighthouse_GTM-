@@ -129,5 +129,6 @@ LOGGING = {
         # Without this, server errors are only mailed to ADMINS and never reach the host's logs.
         "django.request": {"handlers": ["console"], "level": "ERROR", "propagate": False},
         "config": {"handlers": ["console"], "level": "INFO", "propagate": False},
+        "projects": {"handlers": ["console"], "level": "INFO", "propagate": False},
     },
 }
