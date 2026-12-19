@@ -25,7 +25,7 @@ Do not use down -v unless you intend to delete the database volume. This Compose
 
 ## Gemini and demo mode
 
-The integrated app defaults to the built-in demo responses when no key or mode is set. To use live generation, copy `.env.example` to `.env` if the file does not exist, set `GEMINI_API_KEY` locally and set `GTM_MOCK=0`. Run `python dev.py` again to recreate the web service. Set `GTM_MOCK=1` to force demo mode. The app keeps the mode of each saved project. Start a fresh project after switching modes.
+The integrated app defaults to the built-in demo responses when no key or mode is set. To use live generation, copy `.env.example` to `.env` if the file does not exist, add one or more provider keys and set `GTM_MOCK=0`. Supported providers are Gemini, OpenAI, Groq (`GROQ_API_KEY`), xAI Grok (`XAI_API_KEY`) and OpenRouter (`OPENROUTER_API_KEY`). Set `LLM_PROVIDER_ORDER` to control failover order; each provider can have comma-separated `*_API_KEYS` and model lists. To enable the private customer dashboard at `/admin/`, set `ADMIN_DASHBOARD_PASSWORD` in `.env`. Run `python dev.py` again to recreate the web service. Set `GTM_MOCK=1` to force demo mode. The app keeps the mode of each saved project. Start a fresh project after switching modes.
 
 Website intake still makes public HTTP requests in demo mode. In live mode, relevant company information, extracted text, deck images, contact names and lead signals may be sent to Gemini. Only submit data you are authorized to share. The service stores parsed contacts and source references. It discards the uploaded files, image bytes and crawled page bodies after analysis.
 

@@ -29,6 +29,8 @@ button:disabled{opacity:.65}
 .password button{position:absolute;right:0;top:0;height:100%;background:none;color:#146652;width:auto;margin:0;font-size:14px}
 span{font-size:13px}
 footer{text-align:center;font-size:14px;margin:26px 0 0}
+.admin-link{text-align:center;margin-top:14px;font-size:12px;opacity:.72}
+.admin-link a{font-weight:500}
 a{text-underline-offset:3px}
 [role=alert]{color:#a02929;margin:14px 0;font-size:14px}
 @media(max-width:760px){main{display:block}aside{padding:22px 24px}.art,section{display:none}article{padding-top:10vh}}

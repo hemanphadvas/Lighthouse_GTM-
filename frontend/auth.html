@@ -1,4 +1,6 @@
-﻿@if (account) {
+@if (admin) {
+  <gtm-admin />
+} @else if (account) {
   @if (email()) {
     <gtm-dashboard [email]="email()" [busy]="busy()" [error]="error()" (logout)="request('logout')" />
   } @else {
@@ -36,6 +38,7 @@
         <footer>{{ signup ? 'Already have an account?' : 'New to Lighthouse GTM?' }}
           <a [href]="signup ? '/login/' : '/signup/'">{{ signup ? 'Sign in' : 'Create account' }}</a>
         </footer>
+        @if (!signup) { <div class="admin-link"><a href="/admin/">Admin sign-in</a></div> }
     </div>
   </article>
 </main>

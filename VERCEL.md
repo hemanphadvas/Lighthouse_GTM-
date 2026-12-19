@@ -10,9 +10,22 @@ In **Project → Settings → Environment Variables**, add these for both **Prev
 | --- | --- |
 | `DATABASE_URL` | `postgresql://postgres.hkkvnmirhwnqeyzwhgcz:<URL-ENCODED-DATABASE-PASSWORD>@aws-1-eu-west-1.pooler.supabase.com:5432/postgres?sslmode=require` |
 | `DJANGO_SECRET_KEY` | A randomly generated value that stays the same across deployments |
-| `GEMINI_API_KEY` | A private Google AI Studio key for live generation |
-| `GTM_MOCK` | `0` for live Gemini responses, or `1` for demo mode |
+| `ADMIN_DASHBOARD_PASSWORD` | Set to the chosen admin password to enable the private customer dashboard |
+| `GEMINI_API_KEY` | Optional Gemini key; configure at least one provider key for live generation |
+| `OPENAI_API_KEY` | Optional OpenAI key for failover |
+| `GROQ_API_KEY` | Optional Groq inference key for failover |
+| `XAI_API_KEY` | Optional xAI/Grok key for failover |
+| `OPENROUTER_API_KEY` | Optional OpenRouter key for failover |
+| `LLM_PROVIDER_ORDER` | Optional order, e.g. `gemini,groq,openrouter,openai,grok` |
+| `GTM_MOCK` | `0` for live provider responses, or `1` for demo mode |
 | `GEMINI_MODEL` | Optional. Defaults to `gemini-3.5-flash-lite` |
+| `OPENAI_MODEL` | Optional. Defaults to `gpt-4o-mini` |
+| `GROQ_MODEL` | Optional. Defaults to `openai/gpt-oss-20b` |
+| `XAI_MODEL` | Optional. Defaults to `grok-4.7` |
+| `OPENROUTER_MODEL` | Optional. Defaults to `openrouter/free` |
+| `LLM_TIMEOUT` | Optional timeout in seconds (default `60`) |
+
+To rotate multiple keys for a provider, use its comma-separated `*_API_KEYS` variable or numbered variables such as `OPENROUTER_API_KEY_2`. Model fallback lists use comma-separated `*_MODELS` values. The gateway logs each failed provider/model attempt and proceeds in order. If all eligible configured providers fail, the API returns an all-providers-failed error. Competitor research uses Gemini Search first and can fall back to OpenRouter web search.
 
 Use the Supabase **Session pooler** endpoint at port **5432**. Percent encode reserved characters in the database password when placing it in the URL. For example, encode `@` as `%40`. Never put the actual password or API key in this file or commit them to GitHub.
 
