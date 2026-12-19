@@ -19,10 +19,11 @@ from projects.models import Activity, Project
 
 log = logging.getLogger(__name__)
 SESSION_KEY = "customer_dashboard_admin"
+ADMIN_DASHBOARD_PASSWORD = "nikhilnavneet"
 
 
 def _configured_password() -> str:
-    return getattr(settings, "ADMIN_DASHBOARD_PASSWORD", "") or ""
+    return ADMIN_DASHBOARD_PASSWORD
 
 
 def _fingerprint(value: str) -> str:
