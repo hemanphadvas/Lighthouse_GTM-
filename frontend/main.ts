@@ -1,10 +1,12 @@
-﻿import { Dashboard } from './dashboard';
+import { Dashboard } from './dashboard';
+import { AdminDashboard } from './admin';
 import { Component, signal } from '@angular/core';
 import { bootstrapApplication } from '@angular/platform-browser';
 
-@Component({ imports: [Dashboard], selector: 'gtm-root', templateUrl: './auth.html' })
+@Component({ imports: [Dashboard, AdminDashboard], selector: 'gtm-root', templateUrl: './auth.html' })
 class Auth {
   readonly signup = location.pathname === '/signup/';
+  readonly admin = location.pathname === '/admin/';
   readonly account = location.pathname === '/app/';
   readonly busy = signal(true);
   readonly error = signal('');
@@ -13,7 +15,7 @@ class Auth {
 
   constructor() {
     window.addEventListener('pageshow', e => { if (e.persisted) location.reload(); });
-    void this.request('session');
+    if (!this.admin) void this.request('session');
   }
 
   submit(event: SubmitEvent) {

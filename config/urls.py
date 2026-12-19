@@ -4,11 +4,13 @@ from django.conf import settings
 from django.db import DatabaseError, connection
 from django.http import FileResponse, HttpResponse, JsonResponse
 from django.views.decorators.cache import never_cache
+from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.decorators.http import require_safe
 from django.urls import path, include
 from django.contrib.auth.decorators import login_required
 
 from accounts import views
+from accounts import admin_dashboard
 
 
 log = logging.getLogger(__name__)
@@ -57,8 +59,19 @@ def index(request):
     return FileResponse((settings.BASE_DIR / "frontend/index.html").open("rb"))
 
 
+@never_cache
+@ensure_csrf_cookie
+def admin_index(request):
+    return FileResponse((settings.BASE_DIR / "frontend/index.html").open("rb"))
+
+
 urlpatterns = [
     path("healthz/", health),
+    path("admin/", admin_index),
+    path("api/admin/session/", admin_dashboard.session),
+    path("api/admin/login/", admin_dashboard.login),
+    path("api/admin/logout/", admin_dashboard.logout),
+    path("api/admin/summary/", admin_dashboard.summary),
     path("api/projects/", include("projects.urls")),
     path("login/", index),
     path("signup/", index),
