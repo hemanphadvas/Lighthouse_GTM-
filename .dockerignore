@@ -1,0 +1,15 @@
+*
+!requirements-django.txt
+!manage.py
+!config/
+!config/**
+!accounts/
+!accounts/**
+!frontend/
+!frontend/**
+frontend/node_modules
+frontend/build
+frontend/dist
+**/__pycache__
+**/*.sqlite3
+**/.env*

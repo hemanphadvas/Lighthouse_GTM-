@@ -1,0 +1,107 @@
+﻿*{box-sizing:border-box}
+:host{display:block;font:14px/1.45 "Segoe UI",sans-serif;color:#172f2b;background:#f5f7f6}
+.shell{display:grid;grid-template-columns:228px minmax(0,1fr);min-height:100dvh}
+aside{background:linear-gradient(165deg,#123d37,#092923);color:white;padding:28px 16px 20px;display:flex;flex-direction:column;position:sticky;top:0;height:100dvh}
+.brand,.profile,button,header,.label,.row,.legend{display:flex;align-items:center;gap:10px}
+.brand{white-space:nowrap;font-size:19px;letter-spacing:-.8px;font-weight:650;margin:0 4px 44px}
+i{width:25px;height:25px;background:#c5fc89;clip-path:polygon(0 0,100% 0,100% 100%,67% 100%,67% 55%,22% 100%,0 78%,45% 33%,0 33%)}
+button,select{font:inherit;cursor:pointer;color:inherit;border:0;background:none}
+button:focus-visible,select:focus-visible,.point:focus-visible{outline:3px solid #52ba9c;outline-offset:2px}
+svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+aside button{color:#c2d6d1;width:100%;padding:12px 14px;margin-bottom:5px;border-radius:9px;font-weight:500;gap:13px}
+aside button:hover{background:#ffffff12}
+aside button.active{color:#c5fc89;background:#b6fcb018}
+.profile{margin-top:auto;border-top:1px solid #ffffff26;padding:22px 8px 14px;font-weight:600}
+.profile div{min-width:0}
+.profile small{display:block;overflow:hidden;text-overflow:ellipsis;color:#b0c9c2;font-weight:400}
+.avatar{display:inline-grid;place-items:center;border-radius:50%;width:34px;height:34px;flex:none;background:#cbf5a5;color:#163e38;font-weight:600}
+header{background:white;border-bottom:1px solid #e1e7e4;height:68px;padding:0 4%;color:#667973;font-size:13px}
+header span{color:#abbab5;margin:0 4px}
+header strong{color:#213d36}
+.badge,.status{border-radius:20px;padding:4px 10px;font-size:12px;font-weight:500;background:#eef3f1;color:#456159;white-space:nowrap}
+.badge{margin-left:auto;background:#fff4d9;color:#86570c}
+article{padding:32px 4% 50px;max-width:1520px;margin:auto}
+.row{justify-content:space-between}
+h1,h2{margin:0;letter-spacing:-.04em;font-size:31px;font-weight:600}
+h2{font-size:18px;letter-spacing:-.025em}
+.intro{margin-bottom:24px}
+select{border:1px solid #dce4e0;border-radius:8px;padding:8px 10px;font-size:13px;background:white}
+.range{position:relative}
+.range svg{position:absolute;left:11px;top:9px;pointer-events:none}
+.range select{padding-left:37px}
+.metrics,.charts{display:grid;gap:18px;margin-bottom:20px;grid-template-columns:repeat(4,minmax(0,1fr))}
+.box{border-radius:15px;border:1px solid #dfe7e3;background:white;box-shadow:0 2px 4px #17392f04;padding:22px}
+.metric{display:block;text-align:left;padding:18px}
+.metric:hover,.metric[aria-pressed=true]{border-color:var(--ink)}
+.metric[aria-pressed=true]{box-shadow:inset 0 0 0 .5px var(--ink)}
+.label{color:#53665f;font-size:13px;font-weight:500;margin-bottom:11px}
+.label svg{box-sizing:content-box;padding:6px;color:var(--ink);background:color-mix(in srgb,var(--ink) 9%,white);border-radius:8px}
+.metric strong{font-size:32px;letter-spacing:-.05em;font-weight:600}
+.spark{width:45%;height:34px;color:var(--ink);stroke-width:2.5}
+.charts{grid-template-columns:minmax(0,1.85fr) minmax(270px,1fr)}
+.legend{font-size:12px;gap:6px;color:#546962}
+.legend:before{content:"";background:var(--ink);width:9px;height:9px;border-radius:50%}
+.graph{height:180px;position:relative;margin:35px 20px 30px 32px;font-size:12px;color:#677973}
+.graph svg{width:100%;height:100%;color:var(--ink);stroke-width:2.6;position:relative;overflow:visible}
+.gridline{position:absolute;width:100%;border-top:1px dashed #e0e7e4}
+.gridline span{position:absolute;right:103%;transform:translateY(-50%)}
+.graph small,.point{position:absolute;transform:translate(-50%,-50%)}
+.graph small{top:115%;white-space:nowrap;font-size:11px}
+.point{width:10px;height:10px;border-radius:50%;background:var(--ink);border:2px solid white;cursor:crosshair}
+.point span{display:none;position:absolute;bottom:12px;left:-32px;background:#183b34;color:white;border-radius:6px;padding:6px;white-space:nowrap}
+.end span{left:auto;right:-12px}
+.point:hover span,.point:focus span{display:block;z-index:1}
+.funnel .row{margin:19px 0 8px;font-size:13px;color:#53665f}
+.funnel strong{color:#19312a;font-size:14px}
+.track,.track div{background:#eef3f1;height:8px;border-radius:6px}
+.activity{padding:0;overflow:hidden}
+.activity .row{padding:17px 22px}
+table{border-collapse:collapse;width:100%;text-align:left;font-size:13px;color:#586c66}
+th,td{padding:12px 22px;border-top:1px solid #edf1ef}
+th{background:#f8faf9;font-size:12px;font-weight:500;padding-block:10px}
+td:first-child{color:#19332d;font-weight:500}
+td:last-child,th:last-child{text-align:right}
+td .avatar{width:30px;height:30px;font-size:11px;margin-right:10px}
+[data-event="Meeting booked"]{background:#e5f7ee;color:#16704f}
+[data-event="Replied"]{background:#f2eafe;color:#7748a0}
+[data-event="Email sent"]{background:#eaf0ff;color:#4055a9}
+[role=alert]{color:#962a1b}
+@media(max-width:1100px){
+ .shell{grid-template-columns:196px minmax(0,1fr)}
+ aside{padding-inline:10px}
+ .brand{font-size:17px}
+ .metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+ .metric{padding:12px 18px}
+ .label{margin-bottom:3px}
+ .charts{grid-template-columns:minmax(0,1.6fr) minmax(205px,1fr);gap:12px}
+ .chart,.funnel{padding:16px}
+}
+@media(max-width:900px){
+ .shell{display:block}
+ aside{position:static;height:auto;padding:16px}
+ .brand{margin:0 0 16px}
+ .exit{position:absolute;right:10px;top:8px;width:auto}
+ .profile{display:none}
+ nav{display:flex;gap:6px}
+ nav button{width:auto;padding:9px;margin:0;font-size:13px;gap:6px}
+ header{height:50px}
+}
+@media(max-width:680px){
+ .charts{grid-template-columns:1fr}
+ article{padding-top:18px}
+ nav button svg,th:nth-child(2),td:nth-child(2),header svg{display:none}
+ nav button{padding:8px 6px;font-size:12px}
+ header{font-size:12px;gap:5px}
+ h1{font-size:24px}
+ h2{font-size:16px}
+ .intro{margin-bottom:16px}
+ .metric{padding:10px}
+ .metric strong{font-size:25px}
+ .label{font-size:12px;gap:5px}
+ .label svg{width:14px;height:14px;padding:4px}
+ .legend{font-size:11px}
+ .activity .row{padding:12px}
+ td,th{padding:12px 7px;font-size:11px}
+ td .avatar{display:none}
+ .status{font-size:10px;padding:4px 6px}
+}
