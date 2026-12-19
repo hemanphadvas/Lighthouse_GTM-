@@ -2,7 +2,7 @@
 
 An AI "Head of GTM" for pre-seed and seed B2B startups. One plain page: fill in the inputs, press the buttons, get a startup profile, follow-up questions, a GTM strategy, scored leads and approve-first email drafts.
 
-Spec: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/FUNCTIONAL_REQUIREMENTS.md](docs/FUNCTIONAL_REQUIREMENTS.md), [schemas/](schemas/).
+Screenshots: [docs/screenshots/](docs/screenshots/README.md). Spec: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/FUNCTIONAL_REQUIREMENTS.md](docs/FUNCTIONAL_REQUIREMENTS.md), [schemas/](schemas/).
 
 ## Run
 
