@@ -18,6 +18,7 @@ COPY app/*.py app/
 COPY data/sample_leads.csv data/
 COPY --from=frontend /frontend/index.html frontend/index.html
 COPY --from=frontend /frontend/dist/ frontend/dist/
+RUN python -m whitenoise.compress frontend/dist
 USER copilot
 EXPOSE 8000
-CMD ["sh", "-c", "python manage.py migrate --noinput && exec python manage.py runserver 0.0.0.0:8000 --noreload"]
+CMD ["sh", "-c", "exec gunicorn config.wsgi:application --bind 0.0.0.0:${PORT:-8000} --workers ${WEB_CONCURRENCY:-1} --threads 4 --timeout 300 --error-logfile -"]
