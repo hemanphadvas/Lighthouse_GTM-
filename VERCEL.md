@@ -10,6 +10,7 @@ In **Project → Settings → Environment Variables**, add these for both **Prev
 | --- | --- |
 | `DATABASE_URL` | `postgresql://postgres.hkkvnmirhwnqeyzwhgcz:<URL-ENCODED-DATABASE-PASSWORD>@aws-1-eu-west-1.pooler.supabase.com:5432/postgres?sslmode=require` |
 | `DJANGO_SECRET_KEY` | A randomly generated value that stays the same across deployments |
+| `ADMIN_DASHBOARD_PASSWORD` | Password for the private customer dashboard at `/admin/` |
 | `GEMINI_API_KEY` | Optional Gemini key; configure at least one provider key for live generation |
 | `OPENAI_API_KEY` | Optional OpenAI key for failover |
 | `GROQ_API_KEY` | Optional Groq inference key for failover |

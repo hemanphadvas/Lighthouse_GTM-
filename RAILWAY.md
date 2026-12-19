@@ -16,6 +16,7 @@ Skip adding PostgreSQL to the Railway project. In Supabase, open **Connect** and
    | --- | --- |
    | `DATABASE_URL` | `${{Postgres.DATABASE_URL}}` using the private database address |
    | `DJANGO_SECRET_KEY` | A new random value, kept stable across deploys |
+   | `ADMIN_DASHBOARD_PASSWORD` | Password for the private customer dashboard at `/admin/` |
    | `GTM_MOCK` | `1` for a demo, or `0` with a live API key |
    | `GEMINI_API_KEY` | Optional Gemini key; at least one provider key is needed for live generation |
    | `OPENAI_API_KEY` | Optional OpenAI failover key |

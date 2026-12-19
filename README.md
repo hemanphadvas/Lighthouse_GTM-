@@ -4,7 +4,7 @@ Lighthouse GTM helps founders turn product information into a customer profile, 
 
 Screenshots: [docs/screenshots/](docs/screenshots/README.md). Spec: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/FUNCTIONAL_REQUIREMENTS.md](docs/FUNCTIONAL_REQUIREMENTS.md), [schemas/](schemas/).
 
-Private customer admin overview: `/admin/`. It uses a password check in the backend.
+Private customer admin overview: `/admin/`. Configure `ADMIN_DASHBOARD_PASSWORD` in the local or deployment environment to enable access.
 
 ## Run the integrated app
 
