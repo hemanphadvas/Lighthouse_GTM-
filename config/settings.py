@@ -8,7 +8,13 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 ON_RAILWAY = bool(os.getenv("RAILWAY_ENVIRONMENT_ID") or os.getenv("RAILWAY_PUBLIC_DOMAIN"))
 ON_VERCEL = os.getenv("VERCEL") == "1"
 DEBUG = not (ON_RAILWAY or ON_VERCEL) and os.getenv("DJANGO_DEBUG") == "1"
-SECRET_KEY = os.environ["DJANGO_SECRET_KEY"]
+if os.getenv("DJANGO_SECRET_KEY"):
+    SECRET_KEY = os.environ["DJANGO_SECRET_KEY"]
+elif ON_VERCEL and os.getenv("CI"):
+    # Vercel's build only collects static files; it never signs anything.
+    SECRET_KEY = "vercel-build-only"
+else:
+    raise ImproperlyConfigured("Set DJANGO_SECRET_KEY.")
 ALLOWED_HOSTS = [host.strip() for host in os.getenv("DJANGO_HOSTS", "").split(",") if host.strip()]
 if ON_RAILWAY:
     ALLOWED_HOSTS.append("healthcheck.railway.app")
