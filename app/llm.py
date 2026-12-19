@@ -6,6 +6,7 @@ Set GTM_MOCK=1 to run the whole pipeline offline with canned, clearly-labelled o
 from __future__ import annotations
 
 import json
+import logging
 import os
 import re
 import threading
@@ -15,7 +16,23 @@ from typing import Any
 import httpx
 
 OPENAI_BASE = "https://api.openai.com/v1"
+GROK_BASE = "https://api.x.ai/v1"
+GROQ_BASE = "https://api.groq.com/openai/v1"
+OPENROUTER_BASE = "https://openrouter.ai/api/v1"
 API_BASE = "https://generativelanguage.googleapis.com/v1beta"
+log = logging.getLogger(__name__)
+
+PROVIDER_DEFAULTS = {
+    "gemini": ("GEMINI", "gemini-3.5-flash-lite"),
+    "openai": ("OPENAI", "gpt-4o-mini"),
+    "groq": ("GROQ", "openai/gpt-oss-20b"),
+    "grok": ("XAI", "grok-4.7"),
+    "openrouter": ("OPENROUTER", "openrouter/free"),
+}
+MODEL_FALLBACKS = {
+    "openrouter": ["openrouter/free", "openai/gpt-oss-20b"],
+    "groq": ["openai/gpt-oss-20b", "openai/gpt-oss-120b"],
+}
 
 
 class LLMError(RuntimeError):
@@ -26,6 +43,14 @@ class LLMUserError(LLMError):
     """An LLMError whose message is safe and useful to show to the user."""
 
 
+class _ProviderFailure(LLMError):
+    def __init__(self, provider_name: str, model: str, detail: str):
+        self.provider_name = provider_name
+        self.model = model
+        self.detail = detail
+        super().__init__(f"{provider_name} ({model}) failed: {detail}")
+
+
 class UsageLedger:
     """FR-J1: in-memory usage ledger (tokens and calls per stage)."""
 
@@ -33,11 +58,13 @@ class UsageLedger:
         self._lock = threading.Lock()
         self.entries: list[dict[str, Any]] = []
 
-    def add(self, stage: str, model: str, usage: dict[str, Any], latency_ms: int, ok: bool) -> None:
+    def add(self, stage: str, model: str, usage: dict[str, Any], latency_ms: int,
+            ok: bool, provider_name: str = "") -> None:
         with self._lock:
             self.entries.append({
                 "ts": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
                 "stage": stage,
+                "provider": provider_name,
                 "model": model,
                 "prompt_tokens": usage.get("promptTokenCount", 0),
                 "output_tokens": usage.get("candidatesTokenCount", 0),
@@ -58,16 +85,61 @@ class UsageLedger:
 ledger = UsageLedger()
 
 
+def _env_values(*names: str) -> list[str]:
+    values: list[str] = []
+    for name in names:
+        values.extend(part.strip() for part in re.split(r"[,\n\r]+", os.getenv(name, "")) if part.strip())
+    return list(dict.fromkeys(values))
+
+
+def provider_keys(name: str) -> list[str]:
+    prefix = PROVIDER_DEFAULTS[name][0]
+    aliases = ("GROK",) if name == "grok" else ()
+    names = [f"{prefix}_API_KEY", f"{prefix}_API_KEYS"] + [
+        f"{alias}_API_KEY" for alias in aliases
+    ] + [f"{alias}_API_KEYS" for alias in aliases]
+    keys = _env_values(*names) + [
+        os.getenv(f"{prefix}_API_KEY_{index}", "").strip()
+        for index in range(2, 11) if os.getenv(f"{prefix}_API_KEY_{index}", "").strip()
+    ]
+    for alias in aliases:
+        keys += [os.getenv(f"{alias}_API_KEY_{index}", "").strip()
+                 for index in range(2, 11) if os.getenv(f"{alias}_API_KEY_{index}", "").strip()]
+    return list(dict.fromkeys(keys))
+
+
+def configured_providers() -> list[str]:
+    supported = tuple(PROVIDER_DEFAULTS)
+    requested = [p.lower() for p in _env_values("LLM_PROVIDER_ORDER") if p.lower() in supported]
+    primary = os.getenv("LLM_PROVIDER", "").strip().lower()
+    if primary in supported:
+        requested.insert(0, primary)
+    if not requested:
+        requested = ["gemini", "groq", "openrouter", "openai", "grok"]
+    ordered = list(dict.fromkeys(requested + list(supported)))
+    return [p for p in ordered if provider_keys(p)]
+
+
+def provider_models(name: str) -> list[str]:
+    prefix, default = PROVIDER_DEFAULTS[name]
+    names = [f"{prefix}_MODEL", f"{prefix}_MODELS"]
+    if name == "grok":
+        names.extend(("GROK_MODEL", "GROK_MODELS"))
+    models = _env_values(*names)
+    return list(dict.fromkeys(models + MODEL_FALLBACKS.get(name, [default])))
+
+
 def provider() -> str:
-    """openai or gemini. LLM_PROVIDER wins; otherwise OpenAI whenever OPENAI_API_KEY is set."""
+    """Return the first configured provider in the failover order."""
     chosen = os.environ.get("LLM_PROVIDER", "").strip().lower()
-    if chosen in {"openai", "gemini"}:
+    providers = configured_providers()
+    if chosen in providers:
         return chosen
-    return "openai" if os.getenv("OPENAI_API_KEY") else "gemini"
+    return providers[0] if providers else "gemini"
 
 
 def api_key() -> str | None:
-    return os.getenv("OPENAI_API_KEY" if provider() == "openai" else "GEMINI_API_KEY")
+    return next((key for name in configured_providers() for key in provider_keys(name)), None)
 
 
 def is_mock() -> bool:
@@ -81,9 +153,7 @@ TIMEOUT = float(os.environ.get("LLM_TIMEOUT") or os.environ.get("GEMINI_TIMEOUT"
 
 
 def model_name() -> str:
-    if provider() == "openai":
-        return os.environ.get("OPENAI_MODEL", "gpt-4o-mini")
-    return os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite")
+    return provider_models(provider())[0]
 
 
 def _extract_json(text: str) -> Any:
@@ -101,64 +171,100 @@ def _extract_json(text: str) -> Any:
         raise
 
 
-def _call_openai(stage: str, prompt: str, system: str, json_mode: bool,
-                 images: list[dict] | None = None) -> tuple[str, dict]:
-    key = os.environ.get("OPENAI_API_KEY")
-    if not key:
-        raise LLMUserError("OPENAI_API_KEY is not set.")
+def _call_compatible(provider_name: str, base_url: str, stage: str, prompt: str,
+                     system: str, json_mode: bool, model: str, key: str,
+                     grounded: bool = False,
+                     images: list[dict] | None = None) -> tuple[str, dict]:
     content: list[dict[str, Any]] = [{"type": "text", "text": prompt}] + [
         {"type": "image_url", "image_url": {"url": f"data:{im['mime']};base64,{im['b64']}"}}
         for im in (images or [])]
     body: dict[str, Any] = {
-        "model": model_name(),
+        "model": model,
         "temperature": 0.4,
         "messages": [
             {"role": "system", "content": system + ("\nRespond with valid JSON only." if json_mode else "")},
             {"role": "user", "content": content},
         ],
     }
-    if json_mode:
+    if json_mode and not grounded:
         body["response_format"] = {"type": "json_object"}
-    model = body["model"]
+    if grounded and provider_name == "openrouter":
+        body["tools"] = [{"type": "openrouter:web_search"}]
     t0 = time.monotonic()
     try:
-        r = httpx.post(f"{OPENAI_BASE}/chat/completions",
+        r = httpx.post(f"{base_url}/chat/completions",
                        headers={"authorization": f"Bearer {key}", "content-type": "application/json"},
                        json=body, timeout=httpx.Timeout(TIMEOUT, connect=10))
-    except httpx.TimeoutException as e:
-        ledger.add(stage, model, {}, int((time.monotonic() - t0) * 1000), False)
-        raise LLMUserError(f"OpenAI did not answer within {TIMEOUT:.0f} seconds. Try again.") from e
     except httpx.HTTPError as e:
-        ledger.add(stage, model, {}, int((time.monotonic() - t0) * 1000), False)
-        raise LLMError(f"OpenAI request failed: {e}") from e
+        ledger.add(stage, model, {}, int((time.monotonic() - t0) * 1000), False, provider_name)
+        reason = f"timed out after {TIMEOUT:.0f}s" if isinstance(e, httpx.TimeoutException) else "network/request error"
+        raise _ProviderFailure(provider_name, model, reason) from e
     latency = int((time.monotonic() - t0) * 1000)
     if r.status_code != 200:
-        ledger.add(stage, model, {}, latency, False)
-        if r.status_code == 429:
-            raise LLMUserError("OpenAI rate limit or quota reached (HTTP 429). Check billing/credits on platform.openai.com.")
-        if r.status_code == 404:
-            raise LLMUserError(f"OpenAI model '{model}' not found (HTTP 404). Fix OPENAI_MODEL.")
-        if r.status_code in (401, 403):
-            raise LLMUserError(f"OpenAI rejected the API key (HTTP {r.status_code}). Check OPENAI_API_KEY.")
-        raise LLMError(f"OpenAI returned HTTP {r.status_code}: {r.text[:400]}")
-    data = r.json()
+        ledger.add(stage, model, {}, latency, False, provider_name)
+        raise _ProviderFailure(provider_name, model, f"HTTP {r.status_code}")
+    try:
+        data = r.json()
+    except ValueError as e:
+        ledger.add(stage, model, {}, latency, False, provider_name)
+        raise _ProviderFailure(provider_name, model, "invalid JSON response") from e
+    try:
+        content = data["choices"][0]["message"]["content"]
+    except (KeyError, IndexError) as e:
+        ledger.add(stage, model, {}, latency, False, provider_name)
+        raise _ProviderFailure(provider_name, model, "response contained no content") from e
+    if not content:
+        ledger.add(stage, model, {}, latency, False, provider_name)
+        raise _ProviderFailure(provider_name, model, "response contained no content")
     usage = data.get("usage", {})
     ledger.add(stage, model, {"promptTokenCount": usage.get("prompt_tokens", 0),
-                              "candidatesTokenCount": usage.get("completion_tokens", 0)}, latency, True)
-    try:
-        return data["choices"][0]["message"]["content"] or "", {}
-    except (KeyError, IndexError) as e:
-        raise LLMError(f"OpenAI returned no content: {json.dumps(data)[:400]}") from e
+                              "candidatesTokenCount": usage.get("completion_tokens", 0)}, latency, True, provider_name)
+    return content, {}
 
 
 def _call(stage: str, prompt: str, system: str, json_mode: bool, grounded: bool,
           images: list[dict] | None = None) -> tuple[str, dict]:
-    if provider() == "openai":
-        # No Google Search grounding on OpenAI; the model answers from the prompt alone.
-        return _call_openai(stage, prompt, system, json_mode, images)
-    key = os.environ.get("GEMINI_API_KEY")
-    if not key:
-        raise LLMError("GEMINI_API_KEY is not set. Export it, or run with GTM_MOCK=1 for offline demo output.")
+    provider_order = configured_providers()
+    if grounded:
+        # OpenRouter provides compatible server-side web search for a fallback provider.
+        provider_order = [name for name in provider_order if name in {"gemini", "openrouter"}]
+        if not provider_order:
+            raise LLMUserError("Grounded competitor research requires a configured Gemini or OpenRouter API key.")
+    failures: list[str] = []
+    openai_compatible = {
+        "openai": OPENAI_BASE,
+        "groq": GROQ_BASE,
+        "grok": GROK_BASE,
+        "openrouter": OPENROUTER_BASE,
+    }
+    for provider_name in provider_order:
+        for model in provider_models(provider_name):
+            for key in provider_keys(provider_name):
+                try:
+                    if provider_name == "gemini":
+                        result = _call_gemini(stage, prompt, system, json_mode, grounded,
+                                              model, key, images)
+                    else:
+                        result = _call_compatible(provider_name, openai_compatible[provider_name], stage,
+                                                  prompt, system, json_mode, model, key, grounded, images)
+                    if json_mode:
+                        try:
+                            _extract_json(result[0])
+                        except (json.JSONDecodeError, ValueError):
+                            raise _ProviderFailure(provider_name, model, "response was not valid JSON")
+                    return result
+                except _ProviderFailure as exc:
+                    failures.append(str(exc))
+                    log.warning("LLM provider attempt failed; continuing failover chain: %s", exc)
+    if failures:
+        raise LLMUserError("All configured LLM providers failed. " + " | ".join(failures[-12:]))
+    if not grounded:
+        raise LLMUserError("All configured LLM providers failed: no API keys are configured.")
+    raise LLMUserError("All configured LLM providers failed: no Gemini or OpenRouter key is configured for grounded research.")
+
+
+def _call_gemini(stage: str, prompt: str, system: str, json_mode: bool, grounded: bool,
+                 model: str, key: str, images: list[dict] | None = None) -> tuple[str, dict]:
     body: dict[str, Any] = {
         "systemInstruction": {"parts": [{"text": system}]},
         "contents": [{"role": "user", "parts": [{"text": prompt}] + [
@@ -170,7 +276,6 @@ def _call(stage: str, prompt: str, system: str, json_mode: bool, grounded: bool,
         body["tools"] = [{"google_search": {}}]
     elif json_mode:
         body["generationConfig"]["responseMimeType"] = "application/json"
-    model = model_name()
     t0 = time.monotonic()
 
     def post():
@@ -186,29 +291,29 @@ def _call(stage: str, prompt: str, system: str, json_mode: bool, grounded: bool,
             # Older models reject thinkingLevel; retry with their default.
             body["generationConfig"].pop("thinkingConfig", None)
             r = post()
-    except httpx.TimeoutException as e:
-        ledger.add(stage, model, {}, int((time.monotonic() - t0) * 1000), False)
-        raise LLMUserError(f"Gemini did not answer within {TIMEOUT:.0f} seconds. Try again.") from e
     except httpx.HTTPError as e:
-        ledger.add(stage, model, {}, int((time.monotonic() - t0) * 1000), False)
-        raise LLMError(f"Gemini request failed: {e}") from e
+        ledger.add(stage, model, {}, int((time.monotonic() - t0) * 1000), False, "gemini")
+        reason = f"timed out after {TIMEOUT:.0f}s" if isinstance(e, httpx.TimeoutException) else "network/request error"
+        raise _ProviderFailure("Gemini", model, reason) from e
     latency = int((time.monotonic() - t0) * 1000)
     if r.status_code != 200:
-        ledger.add(stage, model, {}, latency, False)
-        if r.status_code == 429:
-            raise LLMUserError("Gemini rate limit or quota reached (HTTP 429). Wait a minute or use a paid API key.")
-        if r.status_code == 404:
-            raise LLMUserError(f"Gemini model '{model}' not found (HTTP 404). Fix GEMINI_MODEL.")
-        if r.status_code in (401, 403):
-            raise LLMUserError(f"Gemini rejected the API key (HTTP {r.status_code}). Check GEMINI_API_KEY.")
-        raise LLMError(f"Gemini returned HTTP {r.status_code}: {r.text[:400]}")
-    data = r.json()
-    ledger.add(stage, model, data.get("usageMetadata", {}), latency, True)
+        ledger.add(stage, model, {}, latency, False, "gemini")
+        raise _ProviderFailure("Gemini", model, f"HTTP {r.status_code}")
+    try:
+        data = r.json()
+    except ValueError as e:
+        ledger.add(stage, model, {}, latency, False, "gemini")
+        raise _ProviderFailure("Gemini", model, "invalid JSON response") from e
     try:
         cand = data["candidates"][0]
         text = "".join(p.get("text", "") for p in cand["content"]["parts"])
     except (KeyError, IndexError) as e:
-        raise LLMError(f"Gemini returned no content: {json.dumps(data)[:400]}") from e
+        ledger.add(stage, model, {}, latency, False, "gemini")
+        raise _ProviderFailure("Gemini", model, "response contained no content") from e
+    if not text:
+        ledger.add(stage, model, {}, latency, False, "gemini")
+        raise _ProviderFailure("Gemini", model, "response contained no content")
+    ledger.add(stage, model, data.get("usageMetadata", {}), latency, True, "gemini")
     return text, cand.get("groundingMetadata", {})
 
 

@@ -10,7 +10,7 @@ For hosting, see [Railway deployment](RAILWAY.md). The same image serves Angular
 
 Run `python dev.py` with Docker Desktop running. Open [Lighthouse GTM](http://127.0.0.1:8000/), sign in and start a project. Django serves the Angular interface and uses the existing Python pipeline directly. Accounts, project revisions and approval events are stored in PostgreSQL. Each account can access only its own projects.
 
-Without a key, the Docker app uses the included **demo mode**. It returns fictional model outputs. For live generation, set `GEMINI_API_KEY` in a private root `.env`, set `GTM_MOCK=0`, rerun `python dev.py` and start a new project. See [Docker setup and project lifecycle](DOCKER.md).
+Without a key, the Docker app uses the included **demo mode**. It returns fictional model outputs. For live generation, add provider keys to a private root `.env`, set `GTM_MOCK=0`, rerun `python dev.py` and start a new project. The gateway supports Gemini, OpenAI, Groq, xAI Grok and OpenRouter; when a configured provider fails or times out it records the failure and moves to the next provider. If all providers fail, the API reports that all configured LLM providers failed. See [Docker setup and project lifecycle](DOCKER.md).
 
 ## Tests
 

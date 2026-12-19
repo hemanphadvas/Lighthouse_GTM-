@@ -72,7 +72,7 @@ def result(project):
 
 
 def allow_generation(user):
-    services.require(llm.is_mock() or llm.api_key(), "Set OPENAI_API_KEY (or GEMINI_API_KEY) and redeploy.")
+    services.require(llm.is_mock() or llm.api_key(), "Add an API key for at least one configured LLM provider and redeploy.")
     key = f"generation:{user.pk}"
     if not cache.add(key, 1, 60) and cache.incr(key) > 15:
         raise ValidationError("Too many requests. Wait one minute.")

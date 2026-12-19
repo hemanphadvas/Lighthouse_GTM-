@@ -17,10 +17,21 @@ Skip adding PostgreSQL to the Railway project. In Supabase, open **Connect** and
    | `DATABASE_URL` | `${{Postgres.DATABASE_URL}}` using the private database address |
    | `DJANGO_SECRET_KEY` | A new random value, kept stable across deploys |
    | `GTM_MOCK` | `1` for a demo, or `0` with a live API key |
-   | `GEMINI_API_KEY` | Required for live generation only |
+   | `GEMINI_API_KEY` | Optional Gemini key; at least one provider key is needed for live generation |
+   | `OPENAI_API_KEY` | Optional OpenAI failover key |
+   | `GROQ_API_KEY` | Optional Groq inference failover key |
+   | `XAI_API_KEY` | Optional Grok failover key |
+   | `OPENROUTER_API_KEY` | Optional OpenRouter failover key |
+   | `LLM_PROVIDER_ORDER` | Optional order, e.g. `gemini,groq,openrouter,openai,grok` |
    | `GEMINI_MODEL` | Optional override for `gemini-3.5-flash-lite` |
+   | `OPENAI_MODEL` | Optional override for `gpt-4o-mini` |
+   | `GROQ_MODEL` | Optional override for `openai/gpt-oss-20b` |
+   | `XAI_MODEL` | Optional override for `grok-4.7` |
+   | `OPENROUTER_MODEL` | Optional override for `openrouter/free` |
 
    Generate a secret locally with `python -c "import secrets; print(secrets.token_urlsafe(64))"`. Paste only the output into Railway. Never commit secrets. If you already linked `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER` and `PGPASSWORD`, those work without `DATABASE_URL`. URL parameters take precedence. Keep any SSL settings supplied by the provider.
+
+   The gateway logs a safe provider/model failure and tries the next configured key/model/provider on errors or timeouts. If all eligible configured choices fail, the API reports that all LLM providers failed. Use comma-separated `*_API_KEYS` and `*_MODELS` variables to configure additional keys and model fallback order. Competitor research uses Gemini Search first and can fall back to OpenRouter web search.
 
 4. Under web service networking, generate a public domain. Use Railway's assigned `PORT` for routing. The app reads `RAILWAY_PUBLIC_DOMAIN` automatically. For extra domains, set `DJANGO_HOSTS` to the exact comma-separated hostnames without schemes. The default UI and API share an origin. Only configure `DJANGO_CSRF_TRUSTED_ORIGINS` for additional trusted HTTPS origins, including the scheme.
 5. Apply the changes. Railway runs `python manage.py migrate --noinput` before deploying, then requests `/healthz/`. Verify the deployment logs, open `/login/` over HTTPS and register a new account. The app shows the active model or a demo label.
