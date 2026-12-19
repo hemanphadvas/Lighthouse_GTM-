@@ -8,11 +8,17 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 ON_RAILWAY = bool(os.getenv("RAILWAY_ENVIRONMENT_ID") or os.getenv("RAILWAY_PUBLIC_DOMAIN"))
 ON_VERCEL = os.getenv("VERCEL") == "1"
 DEBUG = not (ON_RAILWAY or ON_VERCEL) and os.getenv("DJANGO_DEBUG") == "1"
+# On Vercel a crash at import shows only FUNCTION_INVOCATION_FAILED, so collect
+# configuration problems instead and let config.middleware explain them on every page.
+CONFIG_ERRORS = []
+if ON_VERCEL and not os.getenv("CI"):
+    CONFIG_ERRORS += [f"{name} is not set" for name in ("DJANGO_SECRET_KEY", "DATABASE_URL")
+                      if not os.getenv(name)]
 if os.getenv("DJANGO_SECRET_KEY"):
     SECRET_KEY = os.environ["DJANGO_SECRET_KEY"]
-elif ON_VERCEL and os.getenv("CI"):
-    # Vercel's build only collects static files; it never signs anything.
-    SECRET_KEY = "vercel-build-only"
+elif ON_VERCEL:
+    # Build step, or a runtime that refuses every request until the key is set.
+    SECRET_KEY = "vercel-unconfigured-" + os.urandom(16).hex()
 else:
     raise ImproperlyConfigured("Set DJANGO_SECRET_KEY.")
 ALLOWED_HOSTS = [host.strip() for host in os.getenv("DJANGO_HOSTS", "").split(",") if host.strip()]
@@ -43,6 +49,7 @@ INSTALLED_APPS = [
     "django.contrib.staticfiles", "accounts", "projects",
 ]
 MIDDLEWARE = [
+    "config.middleware.config_errors",
     "django.middleware.security.SecurityMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
@@ -84,7 +91,13 @@ def postgres_config():
     return database
 
 
-DATABASES = {"default": postgres_config()}
+try:
+    DATABASES = {"default": postgres_config()}
+except ImproperlyConfigured as exc:
+    if not ON_VERCEL:
+        raise
+    CONFIG_ERRORS.append(str(exc))
+    DATABASES = {"default": {"ENGINE": "django.db.backends.postgresql", "NAME": "unconfigured"}}
 AUTH_USER_MODEL = "accounts.User"
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation." + name, "OPTIONS": options}
