@@ -61,13 +61,20 @@ ledger = UsageLedger()
 def provider() -> str:
     """openai or gemini. LLM_PROVIDER wins; otherwise OpenAI whenever OPENAI_API_KEY is set."""
     chosen = os.environ.get("LLM_PROVIDER", "").strip().lower()
-    if chosen in {"openai", "gemini"}:
+    if chosen in {"openai", "gemini", "groq"}:
         return chosen
+    if groq_key():
+        return "groq"
     return "openai" if os.getenv("OPENAI_API_KEY") else "gemini"
 
 
+def groq_key() -> str | None:
+    return os.getenv("GROQ_API_KEY") or os.getenv("Groq_API") or os.getenv("GROQ_API")
+
+
 def api_key() -> str | None:
-    return os.getenv("OPENAI_API_KEY" if provider() == "openai" else "GEMINI_API_KEY")
+    return {"groq": groq_key, "openai": lambda: os.getenv("OPENAI_API_KEY"),
+            "gemini": lambda: os.getenv("GEMINI_API_KEY")}[provider()]()
 
 
 def is_mock() -> bool:
@@ -81,6 +88,8 @@ TIMEOUT = float(os.environ.get("LLM_TIMEOUT") or os.environ.get("GEMINI_TIMEOUT"
 
 
 def model_name() -> str:
+    if provider() == "groq":
+        return os.environ.get("GROQ_MODEL", "llama-3.3-70b-versatile")
     if provider() == "openai":
         return os.environ.get("OPENAI_MODEL", "gpt-4o-mini")
     return os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite")
@@ -103,12 +112,17 @@ def _extract_json(text: str) -> Any:
 
 def _call_openai(stage: str, prompt: str, system: str, json_mode: bool,
                  images: list[dict] | None = None) -> tuple[str, dict]:
-    key = os.environ.get("OPENAI_API_KEY")
+    groq = provider() == "groq"
+    name = "Groq" if groq else "OpenAI"
+    key = api_key()
     if not key:
-        raise LLMUserError("OPENAI_API_KEY is not set.")
-    content: list[dict[str, Any]] = [{"type": "text", "text": prompt}] + [
-        {"type": "image_url", "image_url": {"url": f"data:{im['mime']};base64,{im['b64']}"}}
-        for im in (images or [])]
+        raise LLMUserError(f"{'GROQ_API_KEY' if groq else 'OPENAI_API_KEY'} is not set.")
+    base = "https://api.groq.com/openai/v1" if groq else OPENAI_BASE
+    content: Any = prompt
+    if images and not groq:  # Groq's default text model has no vision input.
+        content = [{"type": "text", "text": prompt}] + [
+            {"type": "image_url", "image_url": {"url": f"data:{im['mime']};base64,{im['b64']}"}}
+            for im in images]
     body: dict[str, Any] = {
         "model": model_name(),
         "temperature": 0.4,
@@ -122,25 +136,25 @@ def _call_openai(stage: str, prompt: str, system: str, json_mode: bool,
     model = body["model"]
     t0 = time.monotonic()
     try:
-        r = httpx.post(f"{OPENAI_BASE}/chat/completions",
+        r = httpx.post(f"{base}/chat/completions",
                        headers={"authorization": f"Bearer {key}", "content-type": "application/json"},
                        json=body, timeout=httpx.Timeout(TIMEOUT, connect=10))
     except httpx.TimeoutException as e:
         ledger.add(stage, model, {}, int((time.monotonic() - t0) * 1000), False)
-        raise LLMUserError(f"OpenAI did not answer within {TIMEOUT:.0f} seconds. Try again.") from e
+        raise LLMUserError(f"{name} did not answer within {TIMEOUT:.0f} seconds. Try again.") from e
     except httpx.HTTPError as e:
         ledger.add(stage, model, {}, int((time.monotonic() - t0) * 1000), False)
-        raise LLMError(f"OpenAI request failed: {e}") from e
+        raise LLMError(f"{name} request failed: {e}") from e
     latency = int((time.monotonic() - t0) * 1000)
     if r.status_code != 200:
         ledger.add(stage, model, {}, latency, False)
         if r.status_code == 429:
-            raise LLMUserError("OpenAI rate limit or quota reached (HTTP 429). Check billing/credits on platform.openai.com.")
+            raise LLMUserError(f"{name} rate limit or quota reached (HTTP 429). Wait a minute and retry.")
         if r.status_code == 404:
-            raise LLMUserError(f"OpenAI model '{model}' not found (HTTP 404). Fix OPENAI_MODEL.")
+            raise LLMUserError(f"{name} model '{model}' not found (HTTP 404). Fix {name.upper()}_MODEL.")
         if r.status_code in (401, 403):
-            raise LLMUserError(f"OpenAI rejected the API key (HTTP {r.status_code}). Check OPENAI_API_KEY.")
-        raise LLMError(f"OpenAI returned HTTP {r.status_code}: {r.text[:400]}")
+            raise LLMUserError(f"{name} rejected the API key (HTTP {r.status_code}). Check {name.upper()}_API_KEY.")
+        raise LLMError(f"{name} returned HTTP {r.status_code}: {r.text[:400]}")
     data = r.json()
     usage = data.get("usage", {})
     ledger.add(stage, model, {"promptTokenCount": usage.get("prompt_tokens", 0),
@@ -148,12 +162,12 @@ def _call_openai(stage: str, prompt: str, system: str, json_mode: bool,
     try:
         return data["choices"][0]["message"]["content"] or "", {}
     except (KeyError, IndexError) as e:
-        raise LLMError(f"OpenAI returned no content: {json.dumps(data)[:400]}") from e
+        raise LLMError(f"{name} returned no content: {json.dumps(data)[:400]}") from e
 
 
 def _call(stage: str, prompt: str, system: str, json_mode: bool, grounded: bool,
           images: list[dict] | None = None) -> tuple[str, dict]:
-    if provider() == "openai":
+    if provider() in {"openai", "groq"}:
         # No Google Search grounding on OpenAI; the model answers from the prompt alone.
         return _call_openai(stage, prompt, system, json_mode, images)
     key = os.environ.get("GEMINI_API_KEY")
