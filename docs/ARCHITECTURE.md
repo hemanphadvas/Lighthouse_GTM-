@@ -131,7 +131,7 @@ All calls: JSON schema-enforced output, schema validation in code, one retry on 
 | Layer | Choice |
 |---|---|
 | Frontend | Next.js |
-| API | Python FastAPI |
+| API | Python Django (session auth, PostgreSQL) serving the Angular dashboard |
 | LLM | Gemini (structured output; Google Search grounding for S5 and S8) |
 | Jobs and scheduler | queue workers + Cloud Scheduler (Lighthouse cron) |
 | DB / files | Postgres, object storage for decks and PDFs |

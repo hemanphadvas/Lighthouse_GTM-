@@ -12,24 +12,22 @@ Run `python dev.py` with Docker Desktop running. Open [Lighthouse GTM](http://12
 
 Without a key, the Docker app uses the included **demo mode**. It returns fictional model outputs. For live generation, set `GEMINI_API_KEY` in a private root `.env`, set `GTM_MOCK=0`, rerun `python dev.py` and start a new project. See [Docker setup and project lifecycle](DOCKER.md).
 
-## Original FastAPI prototype
+## Tests
 
-This optional standalone prototype uses in-memory sessions without login. It is separate from the integrated app. Use port 8001 if the Docker app is running.
+With PostgreSQL reachable (for example `python dev.py` running, or a local server), run:
 
 ```bash
-pip install -r requirements.txt
-export GEMINI_API_KEY=...        # free key from https://aistudio.google.com/apikey  (never commit it)
-uvicorn app.main:app --reload    # open http://127.0.0.1:8000
+python manage.py test        # Django: accounts + the full seven-step project flow in demo mode
+python -m pytest -q tests    # pure unit tests: lead scoring caps and CSV import
 ```
 
-No key? `GTM_MOCK=1 uvicorn app.main:app` runs the whole flow with canned outputs marked MOCK.
-Optional: `GEMINI_MODEL` (default `gemini-flash-latest`).
+Inside Docker: `python dev.py exec web python manage.py test`.
 
-Tests: `python -m pytest -q` (runs in mock mode, no network).
+The old standalone FastAPI prototype and its plain white page were removed. The Angular dashboard served by Django is the only UI.
 
 ## Flow
 
-The page has seven tabs: Inputs, Analysis, Questions, Answers, Strategy, Leads & drafts, Final report.
+The dashboard has seven steps: Inputs, Analysis, Questions, Answers, Strategy, Leads & drafts, Final report.
 
 1. **Analyze**: company name, website URL, pitch text and/or deck (PDF/PPTX), goal, target preferences, competitors.
    Crawls up to 10 same-domain pages (respects robots.txt, lists pages read and skipped), extracts deck text per slide,
@@ -42,7 +40,7 @@ The page has seven tabs: Inputs, Analysis, Questions, Answers, Strategy, Leads &
    Dedup + do-not-contact list. Gemini gives 5 sub-scores with evidence; code computes the 0-100 total with fixed weights and caps
    (no verified email = not sendable; signal older than 180 days caps timing). Gemini drafts a 3-touch sequence per lead;
    code appends sender identity, postal address, an AI-assistance disclosure and an unsubscribe line to every email.
-4. **Approve and export**: review the sequence. Approval requires a valid address marked `valid` by the input CSV or sample data. The app does not independently verify mailboxes. Approval events are stored in PostgreSQL in Docker and in `var/audit.jsonl` in the standalone prototype.
+4. **Approve and export**: review the sequence. Approval requires a valid address marked `valid` by the input CSV or sample data. The app does not independently verify mailboxes. Approval events are stored in PostgreSQL in Docker.
    Export approved sequences as JSON. **Nothing is sent.**
 5. **Final report**: one server-generated PDF with every input, the analysis table, all questions and answers, the strategy, competitor report, scored leads and every draft with its approval status.
 

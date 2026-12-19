@@ -1,11 +1,2 @@
-fastapi>=0.115
-uvicorn>=0.30
-httpx>=0.27
-python-multipart>=0.0.9
-pypdf>=4.0
-python-pptx>=1.0
-pydantic>=2.6
+-r requirements-django.txt
 pytest>=8.0
-pypdfium2>=4.0
-pillow>=10.0
-reportlab>=4.0
