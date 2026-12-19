@@ -6,7 +6,8 @@ from psycopg.conninfo import conninfo_to_dict
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 ON_RAILWAY = bool(os.getenv("RAILWAY_ENVIRONMENT_ID") or os.getenv("RAILWAY_PUBLIC_DOMAIN"))
-DEBUG = not ON_RAILWAY and os.getenv("DJANGO_DEBUG") == "1"
+ON_VERCEL = os.getenv("VERCEL") == "1"
+DEBUG = not (ON_RAILWAY or ON_VERCEL) and os.getenv("DJANGO_DEBUG") == "1"
 SECRET_KEY = os.environ["DJANGO_SECRET_KEY"]
 ALLOWED_HOSTS = [host.strip() for host in os.getenv("DJANGO_HOSTS", "").split(",") if host.strip()]
 if ON_RAILWAY:
@@ -15,7 +16,14 @@ if ON_RAILWAY:
         ALLOWED_HOSTS.append(os.environ["RAILWAY_PUBLIC_DOMAIN"])
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
     SECURE_HSTS_SECONDS = 3600
-elif not ALLOWED_HOSTS:
+if ON_VERCEL:
+    # Vercel sets these per deployment: preview URL, production domain, branch URL.
+    ALLOWED_HOSTS += [os.environ[v] for v in (
+        "VERCEL_URL", "VERCEL_PROJECT_PRODUCTION_URL", "VERCEL_BRANCH_URL"
+    ) if os.getenv(v)]
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+    SECURE_HSTS_SECONDS = 3600
+if not (ON_RAILWAY or ON_VERCEL) and not ALLOWED_HOSTS:
     ALLOWED_HOSTS = ["localhost", "127.0.0.1"]
 
 CSRF_TRUSTED_ORIGINS = [
@@ -23,6 +31,7 @@ CSRF_TRUSTED_ORIGINS = [
     if origin.strip()
 ]
 ROOT_URLCONF = "config.urls"
+WSGI_APPLICATION = "config.wsgi.application"
 INSTALLED_APPS = [
     "django.contrib.auth", "django.contrib.contenttypes", "django.contrib.sessions",
     "django.contrib.staticfiles", "accounts", "projects",
@@ -88,8 +97,9 @@ SECURE_REDIRECT_EXEMPT = [r"^healthz/$"]
 CSRF_FAILURE_VIEW = "accounts.views.csrf_error"
 STATIC_URL = "/static/"
 # Angular emits the complete static tree during the Docker build.
-STATICFILES_DIRS = [BASE_DIR / "frontend/dist"] if DEBUG else []
-STATIC_ROOT = BASE_DIR / ("build/static" if DEBUG else "frontend/dist")
+# On Vercel, collectstatic copies the Angular build into STATIC_ROOT and the CDN serves it.
+STATICFILES_DIRS = [BASE_DIR / "frontend/dist"] if DEBUG or ON_VERCEL else []
+STATIC_ROOT = BASE_DIR / ("build/static" if DEBUG or ON_VERCEL else "frontend/dist")
 WHITENOISE_MAX_AGE = 0  # Bundle names are stable. Revalidate on each release.
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 LOGGING = {
