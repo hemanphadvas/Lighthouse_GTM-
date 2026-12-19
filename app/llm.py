@@ -6,6 +6,7 @@ Set GTM_MOCK=1 to run the whole pipeline offline with canned, clearly-labelled o
 from __future__ import annotations
 
 import json
+import logging
 import os
 import re
 import threading
@@ -55,6 +56,7 @@ class UsageLedger:
             }
 
 
+log = logging.getLogger(__name__)
 ledger = UsageLedger()
 
 
@@ -87,9 +89,31 @@ def is_mock() -> bool:
 TIMEOUT = float(os.environ.get("LLM_TIMEOUT") or os.environ.get("GEMINI_TIMEOUT", "60"))
 
 
+# Groq retires models often; on a 404 the app picks the first of these the key can use.
+GROQ_PREFERRED = ["openai/gpt-oss-120b", "openai/gpt-oss-20b", "qwen/qwen3.8-27b",
+                  "llama-3.3-70b-versatile", "llama-3.1-8b-instant"]
+_groq_fallback: str | None = None
+
+
+def _pick_groq_model(key: str, failed: str) -> str | None:
+    global _groq_fallback
+    try:
+        r = httpx.get("https://api.groq.com/openai/v1/models",
+                      headers={"authorization": f"Bearer {key}"}, timeout=10)
+        ids = [m["id"] for m in r.json().get("data", []) if m.get("active", True)]
+    except (httpx.HTTPError, ValueError, KeyError, TypeError):
+        return None
+    usable = [i for i in ids if i != failed and not any(
+        t in i for t in ("whisper", "guard", "tts", "orpheus", "safeguard", "distil"))]
+    choice = next((m for m in GROQ_PREFERRED if m in usable), usable[0] if usable else None)
+    if choice:
+        _groq_fallback = choice
+    return choice
+
+
 def model_name() -> str:
     if provider() == "groq":
-        return os.environ.get("GROQ_MODEL", "llama-3.3-70b-versatile")
+        return os.environ.get("GROQ_MODEL") or _groq_fallback or GROQ_PREFERRED[0]
     if provider() == "openai":
         return os.environ.get("OPENAI_MODEL", "gpt-4o-mini")
     return os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite")
@@ -135,10 +159,22 @@ def _call_openai(stage: str, prompt: str, system: str, json_mode: bool,
         body["response_format"] = {"type": "json_object"}
     model = body["model"]
     t0 = time.monotonic()
+
+    def post():
+        return httpx.post(f"{base}/chat/completions",
+                          headers={"authorization": f"Bearer {key}", "content-type": "application/json"},
+                          json=body, timeout=httpx.Timeout(TIMEOUT, connect=10))
     try:
-        r = httpx.post(f"{base}/chat/completions",
-                       headers={"authorization": f"Bearer {key}", "content-type": "application/json"},
-                       json=body, timeout=httpx.Timeout(TIMEOUT, connect=10))
+        r = post()
+        if groq and (r.status_code == 404 or "decommissioned" in r.text or "model_not_found" in r.text):
+            replacement = _pick_groq_model(key, model)
+            if replacement:
+                log.warning("Groq model %s unavailable; switching to %s", model, replacement)
+                body["model"] = model = replacement
+                r = post()
+        if r.status_code == 400 and "response_format" in r.text and "response_format" in body:
+            body.pop("response_format")
+            r = post()
     except httpx.TimeoutException as e:
         ledger.add(stage, model, {}, int((time.monotonic() - t0) * 1000), False)
         raise LLMUserError(f"{name} did not answer within {TIMEOUT:.0f} seconds. Try again.") from e
