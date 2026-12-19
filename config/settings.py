@@ -59,6 +59,12 @@ def postgres_config():
     options.setdefault("connect_timeout", 8)
     if os.getenv("PGSSLMODE"):
         options.setdefault("sslmode", os.environ["PGSSLMODE"])
+    elif database["HOST"].endswith((".supabase.com", ".supabase.co")):
+        # Supabase accepts only encrypted connections from outside its network.
+        options.setdefault("sslmode", "require")
+    if str(database["PORT"]) == "6543":
+        # Supabase's transaction pooler cannot hold server-side cursors.
+        database["DISABLE_SERVER_SIDE_CURSORS"] = True
     database["OPTIONS"] = options
     return database
 

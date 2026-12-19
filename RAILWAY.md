@@ -2,6 +2,10 @@
 
 Use one web service and one PostgreSQL service in the same Railway project and environment. The root Dockerfile builds the Angular UI, compresses its assets and serves it alongside the Django API through Gunicorn and WhiteNoise. No separate frontend build, CORS setup or FastAPI service is required.
 
+## Using Supabase instead of Railway PostgreSQL
+
+Skip adding PostgreSQL to the Railway project. In Supabase, open **Connect** and copy the **Session pooler** connection string (port 5432). Replace `[YOUR-PASSWORD]` with the database password and paste the whole string as `DATABASE_URL` in the web service's variables. Do not use the direct connection: it is IPv6-only. The app turns on SSL for any `*.supabase.com` or `*.supabase.co` host. If you use the transaction pooler (port 6543), the app disables server-side cursors for you.
+
 ## First deployment
 
 1. Add PostgreSQL to the project. Keep its persistent volume. A new database starts empty. Local users and projects stay on your computer.
