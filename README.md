@@ -4,7 +4,11 @@ An AI "Head of GTM" for pre-seed and seed B2B startups. One plain page: fill in 
 
 Spec: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/FUNCTIONAL_REQUIREMENTS.md](docs/FUNCTIONAL_REQUIREMENTS.md), [schemas/](schemas/).
 
-## Run
+## Authentication and dashboard
+
+Run `python dev.py` to start the Angular dashboard, Django authentication and PostgreSQL in Docker. See [Docker setup](DOCKER.md). The dashboard uses sample data and runs separately from the FastAPI MVP. To run both locally, add `--port 8001` to the Uvicorn command below.
+
+## Run the FastAPI MVP
 
 ```bash
 pip install -r requirements.txt

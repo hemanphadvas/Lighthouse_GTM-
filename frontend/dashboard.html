@@ -1,0 +1,107 @@
+﻿<div class="shell">
+  <aside>
+    <div class="brand"><i></i>Lighthouse GTM</div>
+    <nav>
+      @for (item of nav; track item[0]) {
+        <button [class.active]="section() === item[0]" (click)="navigate(item[0])">
+          <svg viewBox="0 0 24 24"><path [attr.d]="icons[item[1]]"/></svg>{{ item[0] }}
+        </button>
+      }
+    </nav>
+    <div class="profile">
+      <span class="avatar">{{email()[0].toUpperCase()}}</span>
+      <div>My account<small [title]="email()">{{email()}}</small></div>
+    </div>
+    <button class="exit" [disabled]="busy()" (click)="logout.emit()">
+      <svg viewBox="0 0 24 24"><path [attr.d]="icons['exit']"/></svg>Sign out
+    </button>
+  </aside>
+  <main>
+    <header>
+      <svg viewBox="0 0 24 24"><path [attr.d]="icons['building']"/></svg>
+      My workspace <span>/</span> <strong>{{ section() }}</strong>
+      <div class="badge">Sample data</div>
+    </header>
+    <article>
+      @if (error()) { <p role="alert">{{error()}}</p> }
+      @if (section() !== 'Recent activity') {
+        <div class="row intro">
+          <h1>{{section()}}</h1>
+          <div class="range">
+            <svg viewBox="0 0 24 24"><path [attr.d]="icons['calendar']"/></svg>
+            <select aria-label="Date range" [value]="days()" (change)="days.set(+$any($event.target).value)">
+              <option value="14">Last 14 days</option><option value="7">Last 7 days</option>
+            </select>
+          </div>
+        </div>
+        <div class="metrics">
+          @for (card of cards(); track card.name; let i = $index) {
+            <button class="box metric" [attr.aria-pressed]="selected()===i" (click)="selected.set(i)" [style.--ink]="card.color">
+              <span class="label"><svg viewBox="0 0 24 24"><path [attr.d]="icons[card.icon]"/></svg>{{card.name}}</span>
+              <div class="row"><strong>{{card.total}}</strong>
+                <svg class="spark" viewBox="0 -3 100 36" aria-hidden="true">
+                  <polyline [attr.points]="card.spark"/>
+                </svg>
+              </div>
+            </button>
+          }
+        </div>
+        <div class="charts">
+          <section class="box chart" [style.--ink]="current().color">
+            <div class="row"><h2>Daily performance</h2><span class="legend">{{current().name}}</span></div>
+            <div class="graph">
+              @for (n of [4,3,2,1,0]; track n) {
+                <div class="gridline" [style.top.%]="(4-n)*25"><span>{{step()*n}}</span></div>
+              }
+              <svg viewBox="0 0 600 176" preserveAspectRatio="none" role="img" [attr.aria-label]="current().name + ' by day, ' + current().values.join(', ')">
+                <defs><linearGradient id="shade" x2="0" y2="1">
+                  <stop stop-color="currentColor" stop-opacity=".2"/><stop offset="1" stop-color="currentColor" stop-opacity=".01"/>
+                </linearGradient></defs>
+                <polygon [attr.points]="'0,176 '+line()+' 600,176'" fill="url(#shade)" stroke="none"/>
+                <polyline [attr.points]="line()" vector-effect="non-scaling-stroke"/>
+              </svg>
+              @for (date of dates(); track date; let i = $index; let last = $last) {
+                <div class="point" [style.left.%]="i*100/(days()-1)" [style.top.%]="100-current().values[i]*25/step()" [class.end]="last" tabindex="0">
+                  <span>{{date}} · {{current().values[i]}}</span>
+                </div>
+                @if (!i || last || (days()===14 ? i%3===0 && i<12 : i%2===0)) {
+                  <small [style.left.%]="i*100/(days()-1)">{{date}}</small>
+                }
+              }
+            </div>
+          </section>
+          <section class="box funnel">
+            <h2>Sales funnel</h2>
+            @for (card of cards(); track card.name) {
+              <div class="row">{{card.name}}<strong>{{card.total}}</strong></div>
+              <div class="track"><div [style.width.%]="card.total/cards()[0].total*100" [style.background]="card.color"></div></div>
+            }
+          </section>
+        </div>
+      }
+      @if (section() !== 'Performance') {
+        <section class="box activity">
+          <div class="row"><h2>Recent activity</h2>
+            <select aria-label="Filter activity" [value]="filter()" (change)="filter.set($any($event.target).value)">
+              @for (kind of ['All activity','Meeting booked','Replied','Email sent','New lead']; track kind) {
+                <option>{{kind}}</option>
+              }
+            </select>
+          </div>
+          <table>
+            <thead><tr><th>Contact</th><th>Company</th><th>Activity</th><th>Time</th></tr></thead>
+            <tbody>
+              @for (event of events; track event[0]; let i = $index) {
+                @if (filter()==='All activity' || filter()===event[2]) {
+                  <tr><td><span class="avatar" [style.background]="['#d7f0e3','#e2e8ff','#ffebcf','#f2e6ff','#d7f0e3'][i]">{{event[0][0]}}{{event[0].split(' ')[1][0]}}</span>{{event[0]}}</td>
+                    <td>{{event[1]}}</td><td><span class="status" [attr.data-event]="event[2]">{{event[2]}}</span></td><td>{{event[3]}}</td>
+                  </tr>
+                }
+              }
+            </tbody>
+          </table>
+        </section>
+      }
+    </article>
+  </main>
+</div>

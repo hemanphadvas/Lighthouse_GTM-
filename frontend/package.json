@@ -1,0 +1,25 @@
+{
+  "name": "frontend",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "node lifecycle.mjs",
+    "build": "ngc -p tsconfig.json && node bundle.mjs"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "@angular/compiler": "^21.2.28",
+    "@angular/compiler-cli": "^21.2.28",
+    "@angular/core": "^21.2.28",
+    "@angular/platform-browser": "^21.2.28",
+    "esbuild": "^0.28.2",
+    "playwright-core": "^1.66.1",
+    "rxjs": "^7.8.2",
+    "typescript": "5.9",
+    "@babel/core": "7.29.7"
+  },
+  "private": true
+}

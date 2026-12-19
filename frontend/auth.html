@@ -1,0 +1,43 @@
+﻿@if (account) {
+  @if (email()) {
+    <gtm-dashboard [email]="email()" [busy]="busy()" [error]="error()" (logout)="request('logout')" />
+  } @else {
+    <article aria-live="polite">{{error() || 'Checking your session…'}}</article>
+  }
+} @else {
+<main>
+  <aside>
+    <strong><i></i> Lighthouse GTM</strong>
+    <div class="art" aria-hidden="true">
+      <div class="orbit"><div><div><div><b>✦</b></div></div></div></div>
+    </div>
+    <section><small>FOUNDER EDITION</small>
+      <h2>From first idea to<br>first customers.</h2></section>
+  </aside>
+  <article>
+    <div class="panel">
+        <h1>{{ signup ? 'Create your account' : 'Welcome back' }}</h1>
+        <p>{{ signup ? 'Get started with Lighthouse GTM.' : 'Sign in to your Lighthouse GTM account.' }}</p>
+        <form (submit)="submit($event)">
+          <label for="email">Email address</label>
+          <input id="email" name="email" autocomplete="email" type="email" required maxlength="254" placeholder="you@company.com">
+          <label for="password">Password</label>
+          <div class="password">
+            <input id="password" name="password" [type]="visible() ? 'text' : 'password'"
+              [autocomplete]="signup ? 'new-password' : 'current-password'"
+              required [minLength]="signup ? 12 : 1" maxlength="128">
+            <button type="button" (click)="visible.set(!visible())" [attr.aria-label]="visible() ? 'Hide password' : 'Show password'">{{ visible() ? 'Hide' : 'Show' }}</button>
+          </div>
+          @if (signup) { <span>Use at least 12 characters.</span> }
+          <button [disabled]="busy()">{{ busy() ? 'Please wait…' : signup ? 'Create account' : 'Sign in' }}</button>
+        </form>
+      @if (error()) { <p role="alert">{{ error() }}</p> }
+
+        <footer>{{ signup ? 'Already have an account?' : 'New to Lighthouse GTM?' }}
+          <a [href]="signup ? '/login/' : '/signup/'">{{ signup ? 'Sign in' : 'Create account' }}</a>
+        </footer>
+    </div>
+  </article>
+</main>
+
+}
