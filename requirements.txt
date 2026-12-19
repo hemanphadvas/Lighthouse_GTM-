@@ -6,3 +6,6 @@ pypdf>=4.0
 python-pptx>=1.0
 pydantic>=2.6
 pytest>=8.0
+pypdfium2>=4.0
+pillow>=10.0
+reportlab>=4.0

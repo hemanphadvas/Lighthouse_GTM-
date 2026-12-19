@@ -24,9 +24,13 @@ def _sources_block(intake: dict) -> str:
              f"PITCH TEXT (founder): {intake.get('pitch_text','')[:6000]}"]
     for p in intake.get("site", {}).get("pages", []):
         parts.append(f"WEBSITE PAGE {p['url']}:\n{p['text'][:4000]}")
-    for s in (intake.get("deck") or {}).get("slides", []):
+    deck = intake.get("deck") or {}
+    for s in deck.get("slides", []):
         if s["text"]:
             parts.append(f"DECK deck:slide-{s['slide']}: {s['text'][:1500]}")
+    if deck.get("images"):
+        parts.append("DECK IMAGE SLIDES attached as images, in this order: "
+                     + ", ".join(im["label"] for im in deck["images"]) + ". Read them and cite them by that label.")
     return "\n\n".join(parts)[:60000]
 
 
@@ -41,7 +45,7 @@ Also add "competitors_mentioned": list of competitor names found in the sources.
 
 SOURCES:
 {_sources_block(intake)}"""
-    data, _ = generate_json("S2_classify", prompt, SYSTEM)
+    data, _ = generate_json("S2_classify", prompt, SYSTEM, images=(intake.get("deck") or {}).get("images"))
     if not isinstance(data, dict):
         raise LLMError("S2: expected a JSON object")
     profile = {}

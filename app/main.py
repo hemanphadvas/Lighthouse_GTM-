@@ -10,12 +10,13 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
-from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
+from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, Response
 from pydantic import BaseModel
 
 from . import intake as I
 from . import leads as L
 from . import pipeline as P
+from .report import build_final_pdf
 from .llm import LLMError, is_mock, ledger, model_name
 
 ROOT = Path(__file__).resolve().parent
@@ -86,8 +87,12 @@ async def analyze(
             raise HTTPException(400, str(e))
         except Exception as e:
             raise HTTPException(400, f"Could not read the deck: {type(e).__name__}")
-        if deck_data["image_only_slides"]:
-            warnings.append(f"Slides {deck_data['image_only_slides']} have little or no text and were not analysed (image OCR not built yet).")
+        sent = [im["label"] for im in deck_data["images"]]
+        missed = [n for n in deck_data["image_only_slides"] if f"deck:slide-{n}" not in sent]
+        if sent:
+            warnings.append(f"{len(sent)} image-only slide(s) sent to Gemini as images: {', '.join(sent)}.")
+        if missed:
+            warnings.append(f"Slides {missed} have no text and no readable image; they were not analysed.")
     if not site["pages"] and not pitch_text.strip() and not (deck_data and any(s["text"] for s in deck_data["slides"])):
         raise HTTPException(400, "Give at least a readable website, a pitch, or a deck with text.")
     intake = {"company_name": company_name.strip(), "website_url": website_url.strip(), "pitch_text": pitch_text,
@@ -100,7 +105,8 @@ async def analyze(
     return {"session_id": sid, "profile": profile, "questions": qs, "warnings": warnings,
             "pages_read": [{"url": p["url"], "title": p["title"]} for p in site["pages"]],
             "pages_skipped": site["skipped"],
-            "deck_slides": len(deck_data["slides"]) if deck_data else 0}
+            "deck_slides": len(deck_data["slides"]) if deck_data else 0,
+            "deck_text_chars": sum(len(s["text"]) for s in deck_data["slides"]) if deck_data else 0}
 
 
 class StrategyIn(BaseModel):
@@ -229,6 +235,18 @@ def competitor_report(body: CompIn):
     report = P.competitors(s["packet"], names[:6])
     s["competitors"] = report
     return {"competitors": report}
+
+
+@app.get("/api/final/{session_id}.pdf")
+def final_pdf(session_id: str):
+    """Final downloadable PDF with every input, answer, the analysis, strategy, competitors, leads and drafts."""
+    s = _session(session_id)
+    if "strategy" not in s:
+        raise HTTPException(400, "Generate the strategy first.")
+    audit("final_pdf", session=session_id)
+    name = "".join(c for c in s["intake"]["company_name"] if c.isalnum() or c in "-_") or "startup"
+    return Response(build_final_pdf(s, mock=is_mock()), media_type="application/pdf",
+                    headers={"Content-Disposition": f'attachment; filename="gtm_report_{name}.pdf"'})
 
 
 @app.get("/api/usage")
